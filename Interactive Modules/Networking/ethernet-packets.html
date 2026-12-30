@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ethernet Packet Lab — Build a Packet From Scratch</title>
+<style>
+:root{
+  --bg:#070b14; --bg2:#0c1424; --card:#101a2e; --card2:#14213a; --line:#22345a;
+  --text:#e8eefc; --muted:#9db0d4; --accent:#38bdf8; --accent2:#818cf8; --green:#34d399;
+  --amber:#fbbf24; --pink:#f472b6; --orange:#fb923c; --red:#f87171; --radius:16px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--sans);background:radial-gradient(900px 500px at 15% -5%,#1e3a8a55,transparent),radial-gradient(800px 500px at 90% 0%,#7c3aed44,transparent),var(--bg);color:var(--text);line-height:1.55}
+a{color:var(--accent)} header{position:sticky;top:0;z-index:20;background:#070b14dd;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav{max-width:1180px;margin:auto;display:flex;gap:18px;align-items:center;padding:14px 20px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:20px;letter-spacing:.3px}.logo span{color:var(--accent)}
+.nav nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}.nav nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:14px}.nav nav a:hover{color:var(--text)}
+main{max-width:1180px;margin:auto;padding:28px 20px 60px}
+.hero{padding:34px 28px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(135deg,#12244d,#0c1424 55%,#22124a);position:relative;overflow:hidden}
+.hero::after{content:"10101011  01001010  11001010";position:absolute;right:18px;top:18px;font-family:var(--mono);color:#38bdf855;font-size:13px;transform:rotate(4deg)}
+.hero h1{font-size:clamp(32px,5vw,54px);line-height:1.05;margin:.1em 0 .3em}.hero h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--muted);max-width:760px;font-size:17px;margin:0}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.badge{border:1px solid var(--line);background:#0a1325;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+.badge b{color:var(--green)}
+section{margin-top:34px}.sec-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.sec-head .num{background:var(--accent);color:#04101f;font-weight:900;border-radius:8px;padding:3px 10px;font-family:var(--mono)}
+.sec-head h2{margin:0;font-size:28px}.sec-head p{margin:0;color:var(--muted)}
+.grid{display:grid;gap:16px}.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.card h3{margin-top:0}.hint{color:var(--muted);font-size:14px}
+label{display:block;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+input,textarea,select{width:100%;background:#081020;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit;font-size:15px}
+textarea{font-family:var(--mono);min-height:86px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+button{cursor:pointer;border:1px solid var(--line);background:#16263f;color:var(--text);border-radius:11px;padding:11px 16px;font-weight:700;font-size:15px}
+button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:linear-gradient(90deg,#0284c7,#6366f1);border:none;color:#fff}
+.btn-green{background:linear-gradient(90deg,#059669,#0d9488);border:none;color:#fff}
+.btn-ghost{background:transparent}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.presets button{padding:8px 12px;font-size:13px}
+.err{display:none;background:#450a0a;border:1px solid #991b1b;color:#fecaca;border-radius:10px;padding:10px 12px;margin-top:12px;font-family:var(--mono);font-size:13px;white-space:pre-wrap}
+.err.show{display:block}
+/* Build stage */
+.stage-track{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+@media(max-width:700px){.stage-track{grid-template-columns:1fr 1fr}}
+.stage{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0a1325;text-align:left}
+.stage.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.stage.done{border-color:var(--green)}.stage .st{font-family:var(--mono);font-size:12px;color:var(--muted)}.stage b{display:block;margin-top:2px}
+.onion{position:relative;min-height:220px}
+.layer{border:2px solid;border-radius:14px;padding:14px;margin:10px auto;max-width:760px;background:#0a1325cc}
+.layer .lh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:800}
+.layer p{color:var(--muted);margin:6px 0 0}
+.l-payload{border-color:var(--green)}.l-transport{border-color:var(--accent)}.l-ip{border-color:var(--amber)}.l-eth{border-color:var(--pink)}
+.inner-note{text-align:center;font-family:var(--mono);color:var(--muted);font-size:13px;margin:4px 0}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}}
+.stat{background:#0a1325;border:1px solid var(--line);border-radius:12px;padding:12px}.stat .v{font-size:24px;font-weight:900;font-family:var(--mono)}.stat .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+/* Checksum explainer (Build section) */
+.cs-panel{margin-top:20px;border:1px solid var(--accent);border-radius:14px;padding:18px;background:#081020}
+.cs-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.cs-tab{padding:9px 14px;font-family:var(--mono);font-size:13px}
+.cs-tab.active{background:linear-gradient(90deg,#0284c7,#6366f1);border:none;color:#fff}
+.cs-steps{display:grid;gap:8px;margin:12px 0}.cs-steps div{background:#0a1325;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cs-steps b{color:var(--accent)}
+.cs-words{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.word-chip{font-family:var(--mono);font-size:12px;background:#16263f;border:1px solid var(--line);border-radius:7px;padding:4px 7px}
+.cs-verify{border-radius:12px;padding:12px 14px;margin-top:12px;font-family:var(--mono);font-size:14px}
+.cs-verify.pass{background:#052e1f;border:1px solid #059669;color:#a7f3d0}
+.cs-verify.fail{background:#450a0a;border:1px solid #991b1b;color:#fecaca}
+/* Inspector */
+.bar{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);font-family:var(--mono);font-size:11px;font-weight:700}
+.bar div{display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;min-width:0;padding:0 4px}
+.seg-eth{background:#be185d}.seg-ip{background:#d97706}.seg-tr{background:#0284c7}.seg-pay{background:#059669}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--muted)}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-1px}
+.hex{font-family:var(--mono);font-size:13px;line-height:1.7;background:#050a14;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;max-height:320px;white-space:pre}
+.hex .hl-ip{color:var(--amber)}.hex .hl-tr{color:var(--accent)}.hex .hl-pay{color:var(--green)}.hex .hl-eth{color:var(--pink)}
+.hex-byte{display:inline-block;min-width:2.3ch;text-align:center;padding:2px 2px;border-radius:4px;cursor:pointer}
+.hex-byte:hover{background:#1b2f52;outline:1px solid var(--accent)}
+.hex-byte.selected{background:var(--accent)!important;color:#04101f;font-weight:800;box-shadow:0 0 0 1px var(--accent),0 0 12px #38bdf866}
+.hex-byte.other{opacity:.38}
+.seg-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.seg-chip{padding:7px 11px;font-family:var(--mono);font-size:12px;font-weight:600;background:#0a1325}
+.seg-chip.selected{border-color:var(--accent);background:#1b2f52;box-shadow:0 0 0 1px var(--accent)}
+#hexDetail{background:#081020;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;min-height:86px}
+#hexDetail p{margin:8px 0 0}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);text-transform:uppercase;font-size:12px;letter-spacing:.05em}
+tr.clickable{cursor:pointer}tr.clickable:hover, tr.sel{background:#1b2f52}
+.mono{font-family:var(--mono)} .ok{color:var(--green)} .warn{color:var(--amber)}
+#inspectorDetail{background:#081020;border:1px solid var(--accent);border-radius:12px;padding:16px;min-height:110px}
+/* Transit */
+.topology{width:100%;height:auto;background:#050a14;border:1px solid var(--line);border-radius:14px}
+.node-label{fill:#e8eefc;font:700 13px var(--sans);text-anchor:middle}.node-sub{fill:#9db0d4;font:11px var(--mono);text-anchor:middle}
+#packetDot{filter:drop-shadow(0 0 10px #38bdf8)}
+.log{background:#050a14;border:1px solid var(--line);border-radius:12px;padding:14px;font-family:var(--mono);font-size:13px;max-height:340px;overflow:auto;line-height:1.7;white-space:pre-wrap}
+.log .t{color:var(--accent)}
+.progress{height:10px;background:#16263f;border-radius:99px;overflow:hidden}.progress>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));width:0%;transition:width .4s}
+.delivered{display:none;background:#052e1f;border:1px solid #059669;border-radius:12px;padding:14px;margin-top:14px}
+.delivered.show{display:block}
+.quiz-q{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;background:#0a1325}
+.quiz-q p{font-weight:700}.quiz-q button{display:block;width:100%;text-align:left;margin:8px 0}
+.quiz-q button.correct{border-color:var(--green);background:#052e1f}.quiz-q button.wrong{border-color:var(--red);background:#450a0a}
+.explain{color:var(--muted);font-size:14px;display:none}.explain.show{display:block}
+footer{border-top:1px solid var(--line);margin-top:50px;padding-top:20px;color:var(--muted);font-size:14px}
+.kbd{font-family:var(--mono);background:#16263f;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+</style>
+</head>
+<body>
+<header><div class="nav">
+  <div class="logo">◈ Packet<span>Lab</span></div>
+  <nav><a href="#compose">1 Compose</a><a href="#build">2 Build</a><a href="#inspect">3 Inspect</a><a href="#transit">4 Transit</a><a href="#quiz">5 Quiz</a></nav>
+</div></header>
+
+<main>
+<div class="hero">
+  <p class="mono" style="color:var(--accent);margin:0">INTERACTIVE NETWORKING LAB · OSI / TCP/IP</p>
+  <h1>Build an Ethernet packet <span>from scratch.</span></h1>
+  <p>Type a message, then watch it grow layer by layer — payload → TCP/UDP segment → IP datagram → Ethernet frame — with real checksums and CRCs. Then send it across the internet, hop by hop, and see what routers actually change.</p>
+  <div class="badges"><span class="badge">Payload → <b>Transport</b></span><span class="badge">→ <b>IP</b></span><span class="badge">→ <b>Ethernet</b></span><span class="badge">Real Internet <b>Checksum</b></span><span class="badge">Real <b>CRC-32</b> FCS</span><span class="badge">TTL &amp; MAC <b>rewritten per hop</b></span></div>
+</div>
+
+<!-- 1 COMPOSE -->
+<section id="compose"><div class="sec-head"><span class="num">1</span><h2>Compose the message</h2><p>Your words are the payload. Everything else is wrapping added by each layer.</p></div>
+<div class="grid grid2">
+  <div class="card">
+    <h3>📨 Payload</h3>
+    <label for="messageInput">Message (UTF-8 text)</label>
+    <textarea id="messageInput">Hello from the other side of the internet!</textarea>
+    <div class="presets">
+      <button type="button" data-preset="web">🌐 Web request</button>
+      <button type="button" data-preset="chat">💬 Chat message</button>
+      <button type="button" data-preset="dns">🔍 DNS query</button>
+      <button type="button" data-preset="short">✏️ “Hi!”</button>
+    </div>
+    <p class="hint">Try a very short message — you’ll see Ethernet <b>padding</b> kick in. Try a long one — watch total length, checksums and frame size change everywhere downstream.</p>
+    <label for="transportSelect">Transport layer</label>
+    <select id="transportSelect"><option value="tcp">TCP — reliable, connection-oriented (20-byte header)</option><option value="udp">UDP — lightweight, no handshake (8-byte header)</option></select>
+    <p class="hint">TCP adds sequence numbers, ACKs and flags so delivery is guaranteed. UDP skips all of that for speed. The rest of the build is identical.</p>
+  </div>
+  <div class="card">
+    <h3>🖥️ Endpoints</h3>
+    <div class="row">
+      <div><label for="srcIP">Sender IP</label><input id="srcIP" value="192.168.1.10" spellcheck="false"></div>
+      <div><label for="dstIP">Receiver IP</label><input id="dstIP" value="93.184.216.34" spellcheck="false"></div>
+      <div><label for="srcMAC">Sender MAC</label><input id="srcMAC" value="AA:BB:CC:11:22:33" spellcheck="false"></div>
+      <div><label for="gwMAC">Gateway MAC <span class="hint">(router)</span></label><input id="gwMAC" value="00:11:22:33:44:55" spellcheck="false"></div>
+      <div><label for="srcPort">Source port</label><input id="srcPort" type="number" value="52341" min="1" max="65535"></div>
+      <div><label for="dstPort">Destination port</label><input id="dstPort" type="number" value="80" min="1" max="65535"></div>
+    </div>
+    <p class="hint">IPs are <b>logical</b> (who it’s for, end-to-end). MACs are <b>physical</b> (who it’s for on the <i>next</i> cable only) — that distinction is the whole transit story in Step 4.</p>
+    <button id="randomizeBtn" class="btn-ghost">🎲 Randomise endpoints</button>
+    <div class="err" id="validateError" role="alert"></div>
+  </div>
+</div></section>
+
+<!-- 2 BUILD -->
+<section id="build"><div class="sec-head"><span class="num">2</span><h2>Build it, layer by layer</h2><p>Each layer takes the finished thing below it as its <i>payload</i> and wraps a header (and, for Ethernet, a trailer).</p></div>
+<div class="stage-track" id="stageTrack">
+  <button class="stage" data-stage="0"><span class="st">STEP 0</span><b>Payload</b><span class="hint">Your raw bytes</span></button>
+  <button class="stage" data-stage="1"><span class="st">STEP 1</span><b>Transport</b><span class="hint">TCP / UDP segment</span></button>
+  <button class="stage" data-stage="2"><span class="st">STEP 2</span><b>IP datagram</b><span class="hint">Routable worldwide</span></button>
+  <button class="stage" data-stage="3"><span class="st">STEP 3</span><b>Ethernet frame</b><span class="hint">Ready for the wire</span></button>
+</div>
+<div class="card">
+  <div class="controls">
+    <button id="buildStepBtn" class="btn-primary">▶ Add next layer</button>
+    <button id="autoBuildBtn">▶▶ Auto-build all</button>
+    <button id="resetBuildBtn">↺ Reset to payload</button>
+    <button id="sendToTransitBtn" class="btn-green">🚀 Build &amp; send →</button>
+    <span class="hint" id="buildStatus" style="align-self:center">Stage 0 of 3 — only the payload exists so far.</span>
+  </div>
+  <div class="onion" id="onion"></div>
+  <div class="stats" style="margin-top:16px">
+    <div class="stat"><div class="v" id="statPayload">0</div><div class="k">Payload bytes</div></div>
+    <div class="stat"><div class="v" id="statFrame">0</div><div class="k">Total frame bytes</div></div>
+    <div class="stat"><div class="v" id="statOverhead">0%</div><div class="k">Header overhead</div></div>
+    <div class="stat"><div class="v" id="statFcs">—</div><div class="k">FCS (CRC-32)</div></div>
+  </div>
+  <p class="hint" id="stageExplain" style="margin-top:14px"></p>
+  <div class="cs-panel" id="checksumPanel">
+    <h3 style="margin:0">🔢 Checksums — how the packet proves it wasn't corrupted</h3>
+    <p class="hint">Three integrity checks, one per layer — and they're <b>not</b> the same algorithm. IP and TCP/UDP use a simple one's-complement sum; Ethernet's FCS uses CRC-32, a much stronger polynomial check. Pick a tab to see how yours is actually calculated, word by word.</p>
+    <div class="cs-tabs" id="csTabs">
+      <button type="button" class="cs-tab" data-cs="ip">IP header checksum</button>
+      <button type="button" class="cs-tab" data-cs="transport">TCP / UDP checksum</button>
+      <button type="button" class="cs-tab" data-cs="fcs">Ethernet FCS (CRC-32)</button>
+      <button type="button" class="cs-tab" id="corruptBtn" title="Flip one bit in a copy of the covered data and watch verification fail">⚠ Flip one bit (demo)</button>
+    </div>
+    <div id="checksumContent"></div>
+  </div>
+</div></section>
+
+<!-- 3 INSPECT -->
+<section id="inspect"><div class="sec-head"><span class="num">3</span><h2>Inspect the finished frame</h2><p>Click any byte in the hex dump or any field. The inspector explains what it means, how big it is, and how its value was computed.</p></div>
+<div class="grid grid2">
+  <div class="card">
+    <h3>Frame layout <span class="hint">— width ∝ bytes</span></h3>
+    <div class="bar" id="packetBar"></div>
+    <div class="legend"><span><span class="dot" style="background:#ec4899"></span>Ethernet</span><span><span class="dot" style="background:#f59e0b"></span>IP header</span><span><span class="dot" style="background:#0ea5e9"></span>Transport header</span><span><span class="dot" style="background:#10b981"></span>Payload</span><span id="paddingNote" class="warn"></span></div>
+    <h3 style="margin-top:22px">Hex dump <span class="hint">— click any byte (or chip below) to highlight &amp; explain it</span></h3>
+    <div class="hex" id="hexDump">Build a packet to see its hex…</div>
+    <div class="seg-chips" id="hexSegments"></div>
+    <div id="hexDetail">Click any byte in the hex dump above — or a chip — to highlight that field and see what it is, which layer it belongs to, and what it means in plain English.</div>
+    <h3 style="margin-top:22px">Where does each layer live?</h3>
+    <p class="hint">The IP packet <i>is</i> Ethernet’s payload. The TCP segment <i>is</i> IP’s payload. Your message <i>is</i> TCP’s payload. Encapsulation is nesting boxes — and decapsulation is opening them in reverse.</p>
+  </div>
+  <div class="card">
+    <h3>Fields</h3>
+    <table><thead><tr><th>Field</th><th>Value</th><th>Size</th></tr></thead><tbody id="fieldList"></tbody></table>
+    <h3 style="margin-top:20px">🔍 Inspector</h3>
+    <div id="inspectorDetail">Click a field on the left to inspect it. Try <b>IP header checksum</b> or <b>FCS</b> — both are actually calculated for your packet.</div>
+  </div>
+</div></section>
+
+<!-- 4 TRANSIT -->
+<section id="transit"><div class="sec-head"><span class="num">4</span><h2>Send it over the internet</h2><p>The Ethernet frame only travels one link at a time. Routers read the IP header, decrement TTL, and build a <i>brand-new</i> Ethernet frame.</p></div>
+<div class="card">
+  <div class="controls">
+    <button id="transitPlayBtn" class="btn-primary">▶ Play transit</button>
+    <button id="transitStepBtn">⏭ Step one hop</button>
+    <button id="transitResetBtn">↺ Reset</button>
+    <label style="margin:0;display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0">Speed
+      <select id="speedSelect" style="width:auto;padding:8px"><option value="1600">1×</option><option value="800" selected>2×</option><option value="350">4×</option></select></label>
+    <span class="hint" id="transitStatus" style="align-self:center">Not sent yet. Build the packet first, or press Play — it builds automatically.</span>
+  </div>
+  <div class="progress"><div id="transitProgress"></div></div>
+  <svg class="topology" id="topo" viewBox="0 0 1000 330" role="img" aria-label="Network topology from sender to receiver">
+    <polyline id="routeLine" points="80,165 250,165 400,165 550,165 700,165 850,165 930,165" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="7 6" opacity="0.7"/>
+    <g id="nodes"></g>
+    <circle id="packetDot" cx="80" cy="165" r="14" fill="#38bdf8" stroke="#fff" stroke-width="3" style="display:none"><title>Packet</title></circle>
+    <text id="packetLabel" x="80" y="140" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" style="display:none">📦</text>
+  </svg>
+  <div class="stats" style="margin-top:14px">
+    <div class="stat"><div class="v" id="ttlDisplay">64</div><div class="k">TTL remaining</div></div>
+    <div class="stat"><div class="v" id="hopDisplay">0 / 6</div><div class="k">Hops completed</div></div>
+    <div class="stat"><div class="v" id="frameMacDisplay">—</div><div class="k">Current frame Src → Dst MAC</div></div>
+    <div class="stat"><div class="v" id="ipDisplay">—</div><div class="k">IP Src → Dst (never changes)</div></div>
+  </div>
+  <h3 style="margin-top:22px">Hop-by-hop log</h3>
+  <div class="log" id="hopLog">Waiting… press ▶ Play transit or ⏭ Step one hop.</div>
+  <h3 style="margin-top:22px">Routing decisions <span class="hint">— longest-prefix match, simplified</span></h3>
+  <table><thead><tr><th>Router</th><th>Sees destination IP</th><th>Decision</th><th>Next-hop MAC used</th></tr></thead><tbody id="routeTable"></tbody></table>
+  <div class="delivered" id="deliveredBox">
+    <b class="ok">✅ Delivered &amp; decapsulated.</b> Receiver stripped Ethernet → verified FCS <span id="verifyFcs"></span>, stripped IP → verified header checksum <span id="verifyIp"></span>, stripped <span id="verifyTransport"></span> → verified checksum <span id="verifyTr"></span>. Message recovered: <span class="mono" id="deliveredMsg"></span>
+  </div>
+</div></section>
+
+<!-- 5 QUIZ -->
+<section id="quiz"><div class="sec-head"><span class="num">5</span><h2>Check what stuck</h2><p>Four questions, instant feedback. <span id="quizScore">Score: 0 / 4</span></p></div>
+<div id="quizBox"></div>
+</section>
+
+<footer><p><b>PacketLab</b> — a self-contained teaching simulator. Checksums are RFC 1071 Internet checksums; FCS is CRC-32 (Ethernet polynomial). MACs/IPs are illustrative. Serve with <span class="kbd">python3 server.py</span> then open <span class="kbd">http://localhost:8000</span> in any browser.</p></footer>
+</main>
+
+<script>
+"use strict";
+/* ================= PURE-LOGIC-START =================
+   No DOM access below this marker: checksums, CRC-32 and the
+   encapsulation builder. Tests extract this block and run it in Node. */
+function ipToBytes(ip){ return String(ip).trim().split(".").map(p=>{const n=Number(p); if(!Number.isInteger(n)||n<0||n>255) throw new Error("Bad IP: "+ip); return n;}); }
+function macToBytes(mac){ const parts=String(mac).trim().split(":"); if(parts.length!==6) throw new Error("Bad MAC: "+mac); return parts.map(p=>{const n=parseInt(p,16); if(p.length!==2||Number.isNaN(n)||n<0||n>255) throw new Error("Bad MAC: "+mac); return n;}); }
+function bytesToHex(b){ return Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join(" "); }
+function hexBytes(b){ return Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join(""); }
+function internetChecksum(bytes){
+  const buf = bytes.length % 2 ? Uint8Array.from([...bytes,0]) : Uint8Array.from(bytes);
+  let sum=0; for(let i=0;i<buf.length;i+=2) sum += (buf[i]<<8) + buf[i+1];
+  while(sum>>16) sum = (sum & 0xFFFF) + (sum>>16);
+  return (~sum) & 0xFFFF;
+}
+// Step-by-step trace of the one's-complement sum, for teaching: the 16-bit
+// words, the raw (unfolded) sum, the carry-folded sum, and the checksum.
+function checksumSteps(bytes){
+  const padded = bytes.length % 2 ? Uint8Array.from([...bytes, 0]) : Uint8Array.from(bytes);
+  const words = [];
+  for(let i=0;i<padded.length;i+=2) words.push((padded[i]<<8) + padded[i+1]);
+  let rawSum = 0; for(const w of words) rawSum += w;
+  let folded = rawSum; while(folded >> 16) folded = (folded & 0xFFFF) + (folded >> 16);
+  return { words, padded: bytes.length % 2 === 1, rawSum, folded, checksum: (~folded) & 0xFFFF };
+}
+// A header carrying its stored checksum verifies iff re-summing the whole
+// header (checksum field included) folds to 0xFFFF, i.e. one's complement 0.
+function verifyInternetChecksum(bytes){ return internetChecksum(bytes) === 0; }
+const CRC_TABLE = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = (c&1)? (0xEDB88320 ^ (c>>>1)) : (c>>>1); t[n]=c>>>0; } return t; })();
+function crc32(bytes){ let c=0xFFFFFFFF; for(const b of bytes) c = CRC_TABLE[(c ^ b) & 0xFF] ^ (c>>>8); return (c ^ 0xFFFFFFFF)>>>0; }
+function u16(v){ return [(v>>8)&0xFF, v&0xFF]; }
+function u32(v){ return [(v>>>24)&0xFF,(v>>>16)&0xFF,(v>>>8)&0xFF,v&0xFF]; }
+function buildPacket(opts){
+  // opts: {message, transport:'tcp'|'udp', srcIP, dstIP, srcMAC, gwMAC, srcPort, dstPort}
+  const payload = new TextEncoder().encode(opts.message);
+  const srcIP = ipToBytes(opts.srcIP), dstIP = ipToBytes(opts.dstIP);
+  const protocol = opts.transport === "udp" ? 17 : 6;
+  let transportHeader, transport;
+  if(opts.transport === "udp"){
+    const length = 8 + payload.length;
+    const hdr = [...u16(opts.srcPort), ...u16(opts.dstPort), ...u16(length), ...u16(0)];
+    const pseudo = [...srcIP, ...dstIP, 0, protocol, ...u16(length)];
+    let cs = internetChecksum([...pseudo, ...hdr, ...payload]); if(cs===0) cs = 0xFFFF;
+    transportHeader = new Uint8Array([...u16(opts.srcPort), ...u16(opts.dstPort), ...u16(length), ...u16(cs)]);
+    transport = new Uint8Array([...transportHeader, ...payload]);
+  } else {
+    const length = 20 + payload.length;
+    const flags = 0x18; // PSH + ACK
+    const hdr = [...u16(opts.srcPort), ...u16(opts.dstPort), ...u32(1000), ...u32(0), (5<<4)|0, flags, ...u16(65535), ...u16(0), ...u16(0)];
+    const pseudo = [...srcIP, ...dstIP, 0, protocol, ...u16(length)];
+    const cs = internetChecksum([...pseudo, ...hdr, ...payload]);
+    transportHeader = new Uint8Array([...u16(opts.srcPort), ...u16(opts.dstPort), ...u32(1000), ...u32(0), (5<<4)|0, flags, ...u16(65535), ...u16(cs), ...u16(0)]);
+    transport = new Uint8Array([...transportHeader, ...payload]);
+  }
+  // IP header (checksum zeroed first, then computed)
+  const ipTotal = 20 + transport.length;
+  const ipHdrNoCs = [4<<4|5, 0, ...u16(ipTotal), ...u16(0x1234), ...u16(0x4000), 64, protocol, ...u16(0), ...srcIP, ...dstIP];
+  const ipCs = internetChecksum(ipHdrNoCs);
+  const ipHeader = new Uint8Array([...ipHdrNoCs.slice(0,10), ...u16(ipCs), ...srcIP, ...dstIP]);
+  const ipDatagram = new Uint8Array([...ipHeader, ...transport]);
+  // Ethernet: preamble + SFD, header, payload, pad to 46-byte min payload, FCS over header+payload
+  const dstMAC = macToBytes(opts.gwMAC), srcMAC = macToBytes(opts.srcMAC);
+  const ethHeader = new Uint8Array([...dstMAC, ...srcMAC, 0x08, 0x00]);
+  const padding = Math.max(0, 46 - ipDatagram.length);
+  const ethPayload = padding ? new Uint8Array([...ipDatagram, ...new Uint8Array(padding)]) : ipDatagram;
+  const fcs = crc32([...ethHeader, ...ethPayload]);
+  const frame = new Uint8Array([...new Uint8Array(7).fill(0xAA), 0xAB, ...ethHeader, ...ethPayload, ...u32(fcs)]);
+  return { payload, transportHeader, transport, ipHeader, ipDatagram, frame, padding,
+    fcs, ipChecksum: ipCs,
+    transportChecksum: opts.transport==="udp" ? transportHeader[6]*256+transportHeader[7] : transportHeader[16]*256+transportHeader[17],
+    lengths:{ payload: payload.length, transportHeader: transportHeader.length, transport: transport.length, ipHeader:20, ip: ipTotal, ethHeader:14, frame: frame.length } };
+}
+/* ================= PURE-LOGIC-END ================= */
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+const inputs = { message:$("messageInput"), transport:$("transportSelect"), srcIP:$("srcIP"), dstIP:$("dstIP"), srcMAC:$("srcMAC"), gwMAC:$("gwMAC"), srcPort:$("srcPort"), dstPort:$("dstPort") };
+let stage = 0, current = null, transitTimer = null, hopIndex = 0, animId = null;
+const STAGE_EXPLAIN = [
+  "Step 0 — PAYLOAD: just your raw text bytes. No addressing, no reliability, no way to find the receiver. Every layer below exists to fix one of those problems.",
+  "Step 1 — TRANSPORT: TCP/UDP wraps the payload with port numbers (which *application* should get it), a sequence number and checksum. The transport header is now part of the payload for IP.",
+  "Step 2 — IP: the datagram gets source/destination IPs, a TTL (hop limit), a protocol field (6=TCP, 17=UDP) and a header checksum. Now any router on Earth can forward it toward the destination IP.",
+  "Step 3 — ETHERNET: the frame adds destination/source MACs (the *next hop only*), EtherType 0x0800 (=IPv4) and a CRC-32 FCS trailer. This is the first thing that can actually go on a wire."
+];
+const PRESETS = {
+  web:   { message:"GET /index.html HTTP/1.1\nHost: example.com\nUser-Agent: PacketLab/1.0", dstPort:80, transport:"tcp" },
+  chat:  { message:"hey — did you see the packet go through? 👀", dstPort:443, transport:"tcp" },
+  dns:   { message:"A? example.com", dstPort:53, transport:"udp" },
+  short: { message:"Hi!", dstPort:80, transport:"tcp" }
+};
+
+function collect(){
+  return { message: inputs.message.value, transport: inputs.transport.value, srcIP: inputs.srcIP.value, dstIP: inputs.dstIP.value,
+           srcMAC: inputs.srcMAC.value, gwMAC: inputs.gwMAC.value, srcPort: Number(inputs.srcPort.value), dstPort: Number(inputs.dstPort.value) };
+}
+function validate(o){
+  const errs=[];
+  try{ ipToBytes(o.srcIP); }catch{ errs.push("Sender IP invalid: "+o.srcIP); }
+  try{ ipToBytes(o.dstIP); }catch{ errs.push("Receiver IP invalid: "+o.dstIP); }
+  try{ macToBytes(o.srcMAC); }catch{ errs.push("Sender MAC invalid: "+o.srcMAC); }
+  try{ macToBytes(o.gwMAC); }catch{ errs.push("Gateway MAC invalid: "+o.gwMAC); }
+  if(!(o.srcPort>=1&&o.srcPort<=65535)) errs.push("Source port must be 1–65535");
+  if(!(o.dstPort>=1&&o.dstPort<=65535)) errs.push("Destination port must be 1–65535");
+  return errs;
+}
+function rebuild(){
+  csCorrupt = false;
+  const o = collect(), errs = validate(o);
+  const box = $("validateError");
+  if(errs.length){ box.textContent = "⚠ " + errs.join("\n⚠ "); box.classList.add("show"); current=null; }
+  else { box.classList.remove("show"); current = buildPacket(o); }
+  renderAll();
+}
+function layerCard(cls, title, meta, body, inner){
+  return `<div class="layer ${cls}"><div class="lh"><span>${title}</span><span class="mono hint">${meta}</span></div><p>${body}</p>${inner||""}</div>`;
+}
+function renderOnion(){
+  const o = $("onion"); if(!current){ o.innerHTML = `<p class="hint">Fix the validation errors above to build a packet.</p>`; return; }
+  const c = current, v = collect();
+  let html = "";
+  if(stage>=0) html += layerCard("l-payload","💬 Payload", `${c.lengths.payload} bytes · UTF-8`, `“${current.payload.length} byte(s) of raw text” — the only part the application cares about.`, `<p class="mono" style="word-break:break-all">${bytesToHex(c.payload).slice(0,180)}${c.payload.length>45?" …":""}</p>`);
+  if(stage>=1){
+    const inner = stage>=2 ? "" : "";
+    html = layerCard("l-transport", (v.transport==="udp"?"UDP":"TCP")+" segment", `${c.lengths.transport} bytes (${c.lengths.transportHeader} header + ${c.lengths.payload} payload)`,
+      `Ports ${v.srcPort} → ${v.dstPort} · checksum <span class="mono">0x${c.transportChecksum.toString(16).padStart(4,"0")}</span>${v.transport==="tcp"?" · flags PSH+ACK · seq 1000 · window 65535":" · length "+c.lengths.transport}`,
+      `<div class="inner-note">└ wraps ── payload ── ┘</div>` + html);
+  }
+  if(stage>=2){
+    html = layerCard("l-ip","📦 IP datagram", `${c.lengths.ip} bytes (20 header + ${c.lengths.transport} transport)`,
+      `${v.srcIP} → ${v.dstIP} · TTL 64 · protocol ${v.transport==="udp"?17:"TCP (6)"} · ID 0x1234 · DF · header checksum <span class="mono">0x${c.ipChecksum.toString(16).padStart(4,"0")}</span>`,
+      `<div class="inner-note">└ wraps ── ${v.transport==="udp"?"UDP":"TCP"} segment ── ┘</div>` + html);
+  }
+  if(stage>=3){
+    html = layerCard("l-eth","🔌 Ethernet frame", `${c.lengths.frame} bytes on the wire`,
+      `Dst <span class="mono">${v.gwMAC}</span> (gateway, not final receiver!) · Src <span class="mono">${v.srcMAC}</span> · EtherType 0x0800 · FCS <span class="mono">0x${c.fcs.toString(16).padStart(8,"0")}</span>${c.padding?` · <span class="warn">${c.padding} padding byte(s)</span>`:""}`,
+      `<div class="inner-note">└ wraps ── IP datagram ── ┘</div>` + html);
+  }
+  o.innerHTML = html;
+  document.querySelectorAll("#stageTrack .stage").forEach(el=>{
+    const n = Number(el.dataset.stage);
+    el.classList.toggle("active", n===stage); el.classList.toggle("done", n<stage);
+  });
+  $("buildStatus").textContent = stage>=3 ? "Stage 3 of 3 — complete Ethernet frame built. Inspect it, then send it →" : `Stage ${stage} of 3 — ${["payload only","transport added","IP added","Ethernet added"][stage]}. Press “Add next layer”.`;
+  $("stageExplain").textContent = STAGE_EXPLAIN[stage];
+  $("statPayload").textContent = c.lengths.payload;
+  $("statFrame").textContent = stage>=3 ? c.lengths.frame : (stage>=2 ? c.lengths.ip : (stage>=1 ? c.lengths.transport : c.lengths.payload));
+  $("statOverhead").textContent = stage>=3 ? Math.round((1 - c.lengths.payload/c.lengths.frame)*100)+"%" : "—";
+  $("statFcs").textContent = stage>=3 ? "0x"+c.fcs.toString(16).padStart(8,"0") : "—";
+}
+function fieldRows(){
+  if(!current) return [];
+  const v = collect(), c = current;
+  const rows = [
+    {name:"Preamble + SFD", value:"10101010 ×7, 10101011", size:"8 B", layer:"Ethernet", expl:"A fixed sync pattern so the receiver's clock locks onto the incoming bits before data starts. Never interpreted as data."},
+    {name:"Destination MAC", value:v.gwMAC, size:"6 B", layer:"Ethernet", expl:"The NEXT device only — your gateway router. On the internet, routers rewrite this at every hop; the final receiver's MAC is never in the first frame."},
+    {name:"Source MAC", value:v.srcMAC, size:"6 B", layer:"Ethernet", expl:"Your device's burned-in hardware address on this link. Also rewritten per hop — routers stamp their own egress interface as the new source."},
+    {name:"EtherType", value:"0x0800 (IPv4)", size:"2 B", layer:"Ethernet", expl:"Tells the receiving NIC what payload follows: 0x0800=IPv4, 0x86DD=IPv6, 0x0806=ARP. Without it, the receiver couldn't decide where to hand the packet."},
+    {name:"IP Version + IHL", value:"4 + 5 (20-byte header)", size:"1 B", layer:"IP", expl:"Version 4, header length 5 × 4-byte words = 20 bytes. IP checks only this header's checksum — the payload is left to TCP/UDP."},
+    {name:"Total length", value:c.lengths.ip+" bytes", size:"2 B", layer:"IP", expl:"Whole datagram: 20-byte header + transport. Receivers use this (not the Ethernet frame length) to know how many bytes are IP."},
+    {name:"Identification", value:"0x1234", size:"2 B", layer:"IP", expl:"Lets a receiver reassemble fragments if the datagram is ever split. This packet isn't fragmented (DF flag set)."},
+    {name:"TTL", value:"64", size:"1 B", layer:"IP", expl:"Time-to-live: every router decrements it. At 0 the packet is dropped and an ICMP 'time exceeded' is sent — this prevents routing loops from circulating forever."},
+    {name:"Protocol", value:v.transport==="udp"?"17 (UDP)":"6 (TCP)", size:"1 B", layer:"IP", expl:"Tells the final host which transport to hand the payload to. IP itself is transport-agnostic."},
+    {name:"IP header checksum", value:"0x"+c.ipChecksum.toString(16).padStart(4,"0"), size:"2 B", layer:"IP", expl:"RFC 1071 one's-complement checksum over the 20-byte header (with this field zeroed first). Recomputed by every router, because TTL changes."},
+    {name:"Source IP", value:v.srcIP, size:"4 B", layer:"IP", expl:"The logical origin. Unchanged for the whole journey — this is what makes end-to-end addressing possible."},
+    {name:"Destination IP", value:v.dstIP, size:"4 B", layer:"IP", expl:"The logical destination. Routers forward based on this alone; Ethernet MACs never reveal the final IP's owner until the last hop."},
+    ...(v.transport==="tcp" ? [
+      {name:"Source / Destination port", value:v.srcPort+" → "+v.dstPort, size:"4 B", layer:"TCP", expl:"Ports identify applications: 80=HTTP, 443=HTTPS, 53=DNS. One IP can host thousands of conversations at once, distinguished by port."},
+      {name:"Sequence number", value:"1000", size:"4 B", layer:"TCP", expl:"Byte-stream position. Lets the receiver reorder, detect loss and duplicates, and acknowledge exactly what arrived."},
+      {name:"TCP flags", value:"PSH + ACK (0x18)", size:"1 B (shared)", layer:"TCP", expl:"PSH: push data to the application now. ACK: this segment acknowledges received data. SYN/FIN/RST live in the same byte."},
+      {name:"Window", value:"65535", size:"2 B", layer:"TCP", expl:"Flow control: how many bytes the sender may have in flight unacknowledged. Protects a slow receiver from a fast sender."},
+      {name:"TCP checksum", value:"0x"+c.transportChecksum.toString(16).padStart(4,"0"), size:"2 B", layer:"TCP", expl:"Covers a pseudo-header (the IPs), the TCP header and the data — so end hosts can detect corruption IP never saw."}
+    ] : [
+      {name:"Source / Destination port", value:v.srcPort+" → "+v.dstPort, size:"4 B", layer:"UDP", expl:"Ports identify applications (53=DNS). UDP has no handshake, no sequence numbers, no retransmission — fast and 'best effort'."},
+      {name:"UDP length", value:c.lengths.transport+" bytes", size:"2 B", layer:"UDP", expl:"Header + data. UDP datagrams are never fragmented by UDP itself; IP may fragment the whole datagram."},
+      {name:"UDP checksum", value:"0x"+c.transportChecksum.toString(16).padStart(4,"0"), size:"2 B", layer:"UDP", expl:"Optional in IPv4 but computed here over a pseudo-header. A zero checksum would mean 'not computed' — ours is always real."}
+    ]),
+    {name:"Payload", value:`${c.lengths.payload} byte(s): ${JSON.stringify(collect().message.slice(0,40))}${collect().message.length>40?"…":""}`, size:c.lengths.payload+" B", layer:"Application", expl:"Your original message — untouched by every layer. This is the only part that carries meaning for the application."},
+    ...(c.padding?[{name:"Padding", value:c.padding+" zero byte(s)", size:c.padding+" B", layer:"Ethernet", expl:"Ethernet requires a minimum 64-byte frame. Short packets are zero-padded so the receiver can reliably detect the end of frame."}]:[]),
+    {name:"FCS", value:"0x"+c.fcs.toString(16).padStart(8,"0"), size:"4 B", layer:"Ethernet", expl:"CRC-32 over the Ethernet header + payload (preamble and FCS excluded). The receiver recomputes it — any flipped bit on the wire is caught here."}
+  ];
+  return rows;
+}
+let selectedHexSeg = -1;
+function esc(s){ return String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])); }
+function layerColor(layer){ return {Ethernet:"#f472b6", IP:"#fbbf24", TCP:"#38bdf8", UDP:"#38bdf8", Application:"#34d399"}[layer] || "#9db0d4"; }
+function hexSegmentMeta(){
+  if(!current) return [];
+  const f = current.frame, v = collect(), c = current, segs = [];
+  let off = 0;
+  const macAt = o => Array.from(f.slice(o,o+6)).map(x=>x.toString(16).padStart(2,"0")).join(":").toUpperCase();
+  const ipAt  = o => Array.from(f.slice(o,o+4)).join(".");
+  const u16At = o => f[o]*256 + f[o+1];
+  const u32At = o => ((f[o]*256 + f[o+1])*65536 + (f[o+2]*256 + f[o+3])) >>> 0;
+  const portName = p => ({80:"HTTP (web)",443:"HTTPS",53:"DNS",22:"SSH",25:"SMTP",21:"FTP",8080:"HTTP-alt"}[p] || (p>=1024 ? "ephemeral / high port" : "well-known port"));
+  const add = (name, layer, len, cls, human, decoded) => {
+    segs.push({ index: segs.length, start: off, length: len, name, layer, cls,
+                hex: bytesToHex(f.slice(off, off+len)), human, decoded: decoded || "" });
+    off += len;
+  };
+  // Ethernet header (offsets 0–21)
+  add("Preamble + SFD", "Ethernet", 8, "hl-eth",
+      "A fixed sync pattern — 10101010 seven times, then 10101011 — so the receiver's clock locks onto the incoming bits before any data. It is not data, and the receiver strips it immediately.", "aa aa aa aa aa aa aa ab");
+  add("Destination MAC", "Ethernet", 6, "hl-eth",
+      `The NEXT device on this link only — your gateway router (${v.gwMAC}). It is not the final server: every router rewrites this field when it rebuilds the frame.`, macAt(8));
+  add("Source MAC", "Ethernet", 6, "hl-eth",
+      `Your device's hardware address on this link (${v.srcMAC}). Also rewritten per hop — each router stamps its own outgoing interface as the new source.`, macAt(14));
+  add("EtherType", "Ethernet", 2, "hl-eth",
+      "0x0800 tells the receiving network card: “the payload that follows is IPv4” (0x86DD would be IPv6, 0x0806 is ARP). Without it the NIC couldn't decide where to hand the packet.", "0x0800 = IPv4");
+  // IP header (offsets 22–41)
+  const ip0 = 22;
+  add("IP Version + IHL", "IP", 1, "hl-ip",
+      `First nibble = version, second nibble = header length in 4-byte words. Here: IPv${f[ip0]>>4}, length ${f[ip0]&15} × 4 = ${(f[ip0]&15)*4} bytes of header.`, `IPv${f[ip0]>>4} · IHL ${f[ip0]&15}`);
+  add("DSCP / TOS", "IP", 1, "hl-ip",
+      "Differentiated Services field. 0x00 = best-effort delivery. Non-zero values would mark traffic for priority or low-latency handling by routers.", "0x00 best-effort");
+  add("Total length", "IP", 2, "hl-ip",
+      `The whole IP datagram: ${u16At(ip0+2)} bytes (20-byte header + ${c.lengths.transport} transport bytes). Receivers use this — not the Ethernet frame length — to know how many bytes belong to IP.`, u16At(ip0+2) + " bytes");
+  add("Identification", "IP", 2, "hl-ip",
+      `Unique ID 0x${u16At(ip0+4).toString(16).padStart(4,"0")} for this datagram, used to reassemble fragments if IP ever splits it. This packet is not fragmented.`, "0x" + u16At(ip0+4).toString(16).padStart(4,"0"));
+  { const val = u16At(ip0+6);
+    add("Flags + Fragment offset", "IP", 2, "hl-ip",
+        `${val & 0x4000 ? "DF (don't fragment) is set" : "DF is clear"}${val & 0x2000 ? ", MF set (more fragments follow)" : ", not fragmented"} · fragment offset ${val & 0x1fff}.`, "0x" + val.toString(16).padStart(4,"0")); }
+  add("TTL", "IP", 1, "hl-ip",
+      `Time-to-live: ${f[ip0+8]} hops. Every router decrements it; at 0 the packet is dropped. This stops routing loops circulating forever.`, f[ip0+8] + " hops");
+  add("Protocol", "IP", 1, "hl-ip",
+      f[ip0+9] === 6 ? "6 = TCP. IP hands the payload to the TCP layer on the final host. IP itself is transport-agnostic." : "17 = UDP. IP hands the payload to the UDP layer on the final host. IP itself is transport-agnostic.", f[ip0+9] === 6 ? "6 = TCP" : "17 = UDP");
+  add("IP header checksum", "IP", 2, "hl-ip",
+      "RFC 1071 one's-complement checksum over the 20-byte header (computed with this field zeroed first). Every router recomputes it because decrementing TTL changes a header byte.", "0x" + u16At(ip0+10).toString(16).padStart(4,"0"));
+  add("Source IP", "IP", 4, "hl-ip",
+      `The logical origin of the packet: ${ipAt(ip0+12)}. Unlike MACs, this never changes for the whole journey — it's what makes end-to-end addressing possible.`, ipAt(ip0+12));
+  add("Destination IP", "IP", 4, "hl-ip",
+      `The logical destination: ${ipAt(ip0+16)}. Routers forward based on this alone, one hop at a time, until the packet reaches this address.`, ipAt(ip0+16));
+  // Transport header (offsets 42…)
+  const t0 = ip0 + 20;
+  if(v.transport === "tcp"){
+    add("Source port", "TCP", 2, "hl-tr", `Which application on the sender this came from: ${u16At(t0)} (${portName(u16At(t0))}). Combined with the IP, it identifies one conversation among thousands.`, u16At(t0) + " — " + portName(u16At(t0)));
+    add("Destination port", "TCP", 2, "hl-tr", `Which application should receive it: ${u16At(t0+2)} (${portName(u16At(t0+2))}).`, u16At(t0+2) + " — " + portName(u16At(t0+2)));
+    add("Sequence number", "TCP", 4, "hl-tr", `Byte-stream position: ${u32At(t0+4)}. Lets the receiver reorder segments, spot loss and duplicates, and acknowledge exactly what arrived.`, String(u32At(t0+4)));
+    add("Acknowledgement number", "TCP", 4, "hl-tr", "Next byte the sender expects — 0 here because this segment carries data, not an acknowledgement of new data.", String(u32At(t0+8)));
+    { const flags = f[t0+13];
+      const names = [["0x01","FIN"],["0x02","SYN"],["0x04","RST"],["0x08","PSH"],["0x10","ACK"],["0x20","URG"]].filter(([b])=>flags & parseInt(b)).map(([,n])=>n);
+      add("Data offset + Flags", "TCP", 2, "hl-tr",
+          `Header is ${f[t0+12]>>4} × 4 = ${(f[t0+12]>>4)*4} bytes. Flags: ${names.join(" + ") || "none"} — PSH pushes data to the application now; ACK acknowledges received data.`, (names.join("+") || "no flags") + " (0x" + flags.toString(16).padStart(2,"0") + ")"); }
+    add("Window", "TCP", 2, "hl-tr", `${u16At(t0+14)} bytes the receiver can accept unacknowledged. Flow control: a slow receiver can shrink it so a fast sender doesn't overwhelm it.`, u16At(t0+14) + " bytes");
+    add("TCP checksum", "TCP", 2, "hl-tr", "One's-complement checksum over a pseudo-header (the source/destination IPs), the TCP header and the data. Catches corruption the IP header checksum never saw.", "0x" + u16At(t0+16).toString(16).padStart(4,"0"));
+    add("Urgent pointer", "TCP", 2, "hl-tr", "Only meaningful when URG is set — it points to urgent data in the segment. 0 here, URG is clear.", "0");
+  } else {
+    add("Source port", "UDP", 2, "hl-tr", `Which application on the sender this came from: ${u16At(t0)} (${portName(u16At(t0))}).`, u16At(t0) + " — " + portName(u16At(t0)));
+    add("Destination port", "UDP", 2, "hl-tr", `Which application should receive it: ${u16At(t0+2)} (${portName(u16At(t0+2))}).`, u16At(t0+2) + " — " + portName(u16At(t0+2)));
+    add("UDP length", "UDP", 2, "hl-tr", `Header + data: ${u16At(t0+4)} bytes in total. UDP itself never fragments — if this is too big, IP fragments the whole datagram.`, u16At(t0+4) + " bytes");
+    add("UDP checksum", "UDP", 2, "hl-tr", "One's-complement checksum over a pseudo-header (the IPs), the UDP header and the data. Optional in IPv4, but computed here — a value of 0 would mean 'not computed'.", "0x" + u16At(t0+6).toString(16).padStart(4,"0"));
+  }
+  // Payload, padding, FCS
+  add("Payload", "Application", c.lengths.payload, "hl-pay",
+      "Your original message, untouched by every layer above — the only part with meaning for the application. Decoded as UTF-8 text:", new TextDecoder().decode(c.payload));
+  if(c.padding) add("Padding", "Ethernet", c.padding, "hl-eth",
+      "Zero bytes added because Ethernet requires a minimum 46-byte payload (64-byte frame). The receiver discards them — they carry no information.", "0x" + "00 ".repeat(c.padding).trim());
+  add("FCS", "Ethernet", 4, "hl-eth",
+      "CRC-32 frame check sequence over the Ethernet header + payload (preamble and FCS itself excluded). The receiver recomputes it — any single flipped bit on the wire makes it mismatch and the frame is dropped.", "0x" + u32At(off).toString(16).padStart(8,"0"));
+  return segs;
+}
+function selectHexSegment(idx){
+  const segs = hexSegmentMeta(); if(!segs[idx]) return;
+  selectedHexSeg = idx; const s = segs[idx];
+  document.querySelectorAll("#hexDump .hex-byte").forEach(el=>{
+    const i = Number(el.dataset.index), inSeg = i >= s.start && i < s.start + s.length;
+    el.classList.toggle("selected", inSeg); el.classList.toggle("other", !inSeg);
+  });
+  document.querySelectorAll(".seg-chip").forEach(ch=>{
+    const on = Number(ch.dataset.seg) === idx; ch.classList.toggle("selected", on); ch.setAttribute("aria-pressed", on);
+  });
+  const html = `<b>${esc(s.name)}</b> <span class="hint">(${esc(s.layer)} · offset ${s.start} · ${s.length} byte${s.length>1?"s":""})</span><br><span class="mono">${s.hex}</span>${s.decoded ? `<br><span class="mono">${esc(s.decoded)}</span>` : ""}<p style="color:var(--muted)">${s.human}</p>`;
+  $("hexDetail").innerHTML = html;
+  $("inspectorDetail").innerHTML = html;
+}
+function renderInspector(){
+  const bar = $("packetBar"), hex = $("hexDump"), list = $("fieldList");
+  if(!current){ bar.innerHTML=""; hex.textContent="Build a packet to see its hex…"; list.innerHTML=""; $("hexSegments").innerHTML=""; $("hexDetail").textContent="Build a packet to see its hex…"; return; }
+  const c = current, total = c.frame.length;
+  const segs = [["Preamble",8,"seg-eth"],["MACs+Type",14,"seg-eth"],["IP hdr",20,"seg-ip"],[collect().transport.toUpperCase()+" hdr",c.lengths.transportHeader,"seg-tr"],["Payload",c.lengths.payload,"seg-pay"]];
+  if(c.padding) segs.push(["Pad",c.padding,"seg-eth"]); segs.push(["FCS",4,"seg-eth"]);
+  bar.innerHTML = segs.map(([n,len,cls])=>`<div class="${cls}" style="width:${(len/total*100).toFixed(1)}%" title="${n}: ${len} B">${len>=6?n:""}</div>`).join("");
+  $("paddingNote").textContent = c.padding ? `⚠ ${c.padding} padding byte(s) added to reach the 64-byte minimum frame` : "";
+  // Clickable hex dump: every byte belongs to exactly one field segment.
+  const hexSegs = hexSegmentMeta(); selectedHexSeg = -1;
+  const segByOffset = new Array(c.frame.length).fill(0);
+  hexSegs.forEach(s => { for(let i=s.start;i<s.start+s.length;i++) segByOffset[i] = s.index; });
+  let out=""; for(let i=0;i<c.frame.length;i+=16){
+    out += `${String(i).padStart(4,"0")}  `;
+    for(let j=0;j<16 && i+j<c.frame.length;j++){
+      const s = hexSegs[segByOffset[i+j]];
+      out += `<span class="hex-byte ${s.cls}" data-index="${i+j}" data-seg="${s.index}" title="${esc(s.name)} — ${esc(s.layer)} · click to inspect" tabindex="0" role="button" aria-label="${esc(s.name)}, ${esc(s.layer)}">${c.frame[i+j].toString(16).padStart(2,"0")}</span> `;
+    }
+    out += "\n";
+  }
+  hex.innerHTML = out;
+  hex.querySelectorAll(".hex-byte").forEach(el=>{
+    const pick = () => selectHexSegment(Number(el.dataset.seg));
+    el.addEventListener("click", pick);
+    el.addEventListener("keydown", e => { if(e.key==="Enter" || e.key===" "){ e.preventDefault(); pick(); } });
+  });
+  $("hexSegments").innerHTML = hexSegs.map(s =>
+    `<button type="button" class="seg-chip" data-seg="${s.index}" aria-pressed="false"><span class="dot" style="background:${layerColor(s.layer)}"></span>${s.start} · ${esc(s.name)} · ${s.length}B</button>`).join("");
+  $("hexSegments").querySelectorAll(".seg-chip").forEach(ch =>
+    ch.addEventListener("click", () => selectHexSegment(Number(ch.dataset.seg))));
+  $("hexDetail").innerHTML = "Click any byte in the hex dump above — or a chip — to highlight that field and see what it is, which layer it belongs to, and what it means in plain English.";
+  list.innerHTML = fieldRows().map((r,i)=>`<tr class="clickable" data-i="${i}"><td>${r.name}</td><td class="mono">${r.value}</td><td class="mono">${r.size}</td></tr>`).join("");
+  list.querySelectorAll("tr").forEach(tr=>tr.addEventListener("click",()=>{
+    list.querySelectorAll("tr").forEach(x=>x.classList.remove("sel")); tr.classList.add("sel");
+    const r = fieldRows()[Number(tr.dataset.i)];
+    $("inspectorDetail").innerHTML = `<b>${r.name}</b> <span class="hint">(${r.layer} · ${r.size})</span><br><span class="mono">${r.value}</span><p style="color:var(--muted)">${r.expl}</p>`;
+  }));
+}
+let csTab = "ip", csCorrupt = false;
+function hex16(n){ return "0x" + n.toString(16).padStart(4, "0"); }
+function wordChips(words, limit = 14){
+  const shown = words.slice(0, limit).map(w => `<span class="word-chip">${hex16(w)}</span>`).join("");
+  return `<div class="cs-words">${shown}${words.length > limit ? `<span class="word-chip">… +${words.length - limit} more words</span>` : ""}</div>`;
+}
+function csVerifyHtml(ok, recomputed, onFail){
+  return ok
+    ? `<div class="cs-verify pass">✅ VERIFY: re-summing the data <i>including</i> the stored checksum gives ${hex16(recomputed)} — the header is intact.</div>`
+    : `<div class="cs-verify fail">❌ VERIFY FAILED: re-summing the corrupted data gives ${hex16(recomputed)}, not 0x0000 — this packet would be dropped${onFail ? " (" + onFail + ")" : ""}.</div>`;
+}
+function renderChecksumPanel(){
+  const tabs = $("csTabs"); if(!tabs) return;
+  tabs.querySelectorAll("[data-cs]").forEach(b => b.classList.toggle("active", b.dataset.cs === csTab));
+  const cb = $("corruptBtn");
+  cb.textContent = csCorrupt ? "↺ Restore original (demo)" : "⚠ Flip one bit (demo)";
+  cb.setAttribute("aria-pressed", String(csCorrupt));
+  const out = $("checksumContent");
+  if(!current){ out.innerHTML = `<p class="hint">Build a packet to see its checksums worked out.</p>`; return; }
+  const c = current, v = collect();
+  if(csTab === "ip"){
+    if(stage < 2){ out.innerHTML = `<p class="hint">🔒 The IP checksum is added at <b>Stage 2 — IP datagram</b>. Press “Add next layer” twice, or the live calculation for <i>your</i> packet appears here.</p>`; return; }
+    const zeroed = Uint8Array.from(c.ipHeader); zeroed[10] = 0; zeroed[11] = 0;
+    const steps = checksumSteps(zeroed);
+    const verifyBytes = Uint8Array.from(c.ipHeader); if(csCorrupt) verifyBytes[12] ^= 0x01; // first byte of source IP
+    out.innerHTML = `
+      <p><b>What it covers:</b> only the 20-byte IP header — never the payload. The transport layer checks its own data separately.</p>
+      <p><b>Who computes it:</b> the sender, then <b>every router</b> — because decrementing TTL changes a header byte, so the old value would be wrong. The receiver checks it once more.</p>
+      <div class="cs-steps">
+        <div><b>1.</b> Set the checksum field itself to <span class="mono">0x0000</span> (otherwise you'd be adding in the answer).</div>
+        <div><b>2.</b> Split the header into 16-bit big-endian words (first byte is the high half):</div>
+      </div>${wordChips(steps.words)}
+      <div class="cs-steps">
+        <div><b>3.</b> Add them all up: raw sum <span class="mono">0x${steps.rawSum.toString(16)}</span>. Any carry past 16 bits folds back in (“end-around carry”): folded sum <span class="mono">${hex16(steps.folded)}</span>.</div>
+        <div><b>4.</b> Take the one's complement — flip every bit: <span class="mono">${hex16(steps.folded)} → ${hex16(steps.checksum)}</span>. That value is stored in the header. ✅ Matches the stored checksum <span class="mono">${hex16(c.ipChecksum)}</span>.</div>
+      </div>
+      ${csVerifyHtml(verifyInternetChecksum(verifyBytes), internetChecksum(verifyBytes), csCorrupt ? "routers drop bad IP headers silently" : "")}`;
+  } else if(csTab === "transport"){
+    if(stage < 1){ out.innerHTML = `<p class="hint">🔒 The ${v.transport.toUpperCase()} checksum is added at <b>Stage 1 — Transport</b>. Press “Add next layer” and the live calculation for <i>your</i> packet appears here.</p>`; return; }
+    const csOff = v.transport === "udp" ? 6 : 16;
+    const zeroed = Uint8Array.from(c.transportHeader); zeroed[csOff] = 0; zeroed[csOff+1] = 0;
+    const pseudo = [...ipToBytes(v.srcIP), ...ipToBytes(v.dstIP), 0, v.transport === "udp" ? 17 : 6, ...u16(c.lengths.transport)];
+    const steps = checksumSteps([...pseudo, ...zeroed, ...c.payload]);
+    const verifyPayload = Uint8Array.from(c.payload); if(csCorrupt) verifyPayload[0] ^= 0x01;
+    const verifyBytes = [...pseudo, ...c.transportHeader, ...verifyPayload];
+    out.innerHTML = `
+      <p><b>What it covers:</b> a fake “pseudo-header” (source IP, destination IP, zero, protocol, ${v.transport.toUpperCase()} length — <i>not</i> transmitted), plus the ${v.transport.toUpperCase()} header and the data. Binding the IPs in means a packet routed to the wrong host still fails the check.</p>
+      <p><b>Who computes it:</b> the two end hosts only. Routers never touch it — the transport header doesn't change in transit, unlike the IP header.</p>
+      <div class="cs-steps">
+        <div><b>1.</b> Zero the checksum field, then lay out the bytes as 16-bit words. The first 6 words are the pseudo-header: <span class="mono">${v.srcIP} · ${v.dstIP} · 0 · ${v.transport === "udp" ? 17 : 6} · ${c.lengths.transport}</span>.</div>
+      </div>${wordChips(steps.words)}
+      <div class="cs-steps">
+        <div><b>2.</b> Add, fold carries: raw sum <span class="mono">0x${steps.rawSum.toString(16)}</span> → folded <span class="mono">${hex16(steps.folded)}</span>. If the data is odd-length, a zero byte is padded on at the end${steps.padded ? " — yes, for this packet" : " (not needed here)"}.</div>
+        <div><b>3.</b> One's complement: <span class="mono">${hex16(steps.folded)} → ${hex16(steps.checksum)}</span>. Stored checksum: <span class="mono">${hex16(c.transportChecksum)}</span> ✅.${v.transport === "udp" ? ` (UDP quirk: a computed 0x0000 is stored as 0xFFFF, because 0x0000 means “no checksum”.)` : ""}</div>
+      </div>
+      ${csVerifyHtml(verifyInternetChecksum(verifyBytes), internetChecksum(verifyBytes), csCorrupt ? "TCP: discard, sender retransmits · UDP: discard" : "")}`;
+  } else { // fcs
+    if(stage < 3){ out.innerHTML = `<p class="hint">🔒 The FCS is added at <b>Stage 3 — Ethernet frame</b>. Build the full frame and the live CRC calculation appears here.</p>`; return; }
+    const covered = Uint8Array.from(c.frame.slice(8, c.frame.length - 4));
+    const demo = Uint8Array.from(covered); if(csCorrupt) demo[0] ^= 0x01;
+    const recomputed = crc32(demo);
+    out.innerHTML = `
+      <p><b>What it covers:</b> the Ethernet header + payload — ${covered.length} bytes, frame offsets 8–${c.frame.length - 5}. The preamble and the FCS itself are excluded.</p>
+      <p><b>Not a sum:</b> CRC-32 is polynomial division over GF(2) — each byte is shifted through a 256-entry table derived from the Ethernet polynomial 0xEDB88320, starting from 0xFFFFFFFF and XOR-ing 0xFFFFFFFF at the end. It catches every single-bit error and every burst error up to 32 bits; a one's-complement sum can miss whole classes of corruption.</p>
+      <div class="cs-steps">
+        <div><b>Covered data:</b> <span class="mono">${bytesToHex(covered.slice(0, 16))} … ${bytesToHex(covered.slice(-8))}</span></div>
+        <div><b>Stored FCS:</b> <span class="mono">0x${c.fcs.toString(16).padStart(8, "0")}</span> (bytes ${c.frame.length - 4}–${c.frame.length - 1} of the frame)</div>
+      </div>
+      ${recomputed === c.fcs
+        ? `<div class="cs-verify pass">✅ VERIFY: recomputing CRC-32 over the covered bytes gives 0x${recomputed.toString(16).padStart(8, "0")} — matches the stored FCS.</div>`
+        : `<div class="cs-verify fail">❌ VERIFY FAILED: recomputing CRC-32 over the corrupted bytes gives 0x${recomputed.toString(16).padStart(8, "0")}, not the stored 0x${c.fcs.toString(16).padStart(8, "0")} — the receiving NIC drops the frame silently.</div>`}`;
+  }
+}
+function renderAll(){ renderOnion(); renderChecksumPanel(); renderInspector(); renderRouteTable(); updateTransitStatusPanel(); }
+/* ---- Transit ---- */
+const NODES = [
+  {name:"Your PC", sub:"AA:BB:CC:11:22:33", x:80, ip:"192.168.1.10"},
+  {name:"Home switch", sub:"L2 only", x:250, ip:"—"},
+  {name:"ISP router", sub:"gw 00:11:22:33:44:55", x:400, ip:"203.0.113.1"},
+  {name:"Backbone R1", sub:"198.51.100.1", x:550, ip:"198.51.100.1"},
+  {name:"Backbone R2", sub:"198.51.100.2", x:700, ip:"198.51.100.2"},
+  {name:"Dest. router", sub:"93.184.216.1", x:850, ip:"93.184.216.1"},
+  {name:"Server", sub:"93.184.216.34", x:930, ip:"93.184.216.34"}
+];
+function renderNodes(){
+  $("nodes").innerHTML = NODES.map(n=>`<g><circle cx="${n.x}" cy="165" r="26" fill="#16263f" stroke="#38bdf8" stroke-width="2"/><text class="node-label" x="${n.x}" y="228">${n.name}</text><text class="node-sub" x="${n.x}" y="246">${n.sub}</text></g>`).join("");
+}
+function renderRouteTable(){
+  const v = collect();
+  $("routeTable").innerHTML = [
+    ["ISP router","destination "+v.dstIP,"→ next hop 198.51.100.1 (default route)","MAC of backbone R1"],
+    ["Backbone R1","destination "+v.dstIP,"→ next hop 198.51.100.2 (longest prefix 93.184.216.0/24)","MAC of backbone R2"],
+    ["Backbone R2","destination "+v.dstIP,"→ next hop 93.184.216.1","MAC of dest. router"],
+    ["Dest. router","destination "+v.dstIP,"→ next hop "+v.dstIP+" (connected subnet)","Server's MAC"]
+  ].map(r=>`<tr>${r.map(c=>`<td class="mono">${c}</td>`).join("")}</tr>`).join("");
+}
+function updateTransitStatusPanel(){
+  if(!current) return; const v=collect();
+  $("ipDisplay").textContent = `${v.srcIP} → ${v.dstIP}`;
+}
+function logLine(html){ const el=$("hopLog"); el.innerHTML += html+"\n"; el.scrollTop = el.scrollHeight; }
+function resetTransit(){
+  clearInterval(transitTimer); transitTimer=null; hopIndex=0;
+  if(animId) cancelAnimationFrame(animId);
+  $("packetDot").style.display="none"; $("packetLabel").style.display="none";
+  $("hopLog").textContent="Waiting… press ▶ Play transit or ⏭ Step one hop.";
+  $("deliveredBox").classList.remove("show");
+  $("transitProgress").style.width="0%"; $("hopDisplay").textContent="0 / 6"; $("ttlDisplay").textContent="64";
+  $("frameMacDisplay").textContent="—";
+  $("transitStatus").textContent="Reset. Press ▶ Play transit or ⏭ Step one hop.";
+  $("transitPlayBtn").textContent="▶ Play transit";
+}
+function animatePacket(fromX, toX, done){
+  const dot=$("packetDot"), label=$("packetLabel"); dot.style.display="block"; label.style.display="block";
+  const start = performance.now(), dur = 450;
+  function frame(t){ const p=Math.min(1,(t-start)/dur); const x=fromX+(toX-fromX)*p;
+    dot.setAttribute("cx",x); dot.setAttribute("cy",165); label.setAttribute("x",x);
+    if(p<1) animId=requestAnimationFrame(frame); else done && done(); }
+  animId=requestAnimationFrame(frame);
+}
+function stepTransit(){
+  if(!current){ rebuild(); if(!current) return; }
+  if(hopIndex>=NODES.length-1){ return; }
+  const from=NODES[hopIndex], to=NODES[hopIndex+1];
+  const isRouter = ["ISP router","Backbone R1","Backbone R2","Dest. router"].includes(to.name) || hopIndex===0;
+  logLine(`<span class="t">▶ Hop ${hopIndex+1}</span> ${from.name} → ${to.name} …`);
+  animatePacket(from.x, to.x, ()=>{
+    hopIndex++;
+    const ttl = 64 - hopIndex; $("ttlDisplay").textContent = ttl;
+    $("hopDisplay").textContent = `${hopIndex} / ${NODES.length-1}`;
+    $("transitProgress").style.width = Math.round(hopIndex/(NODES.length-1)*100)+"%";
+    if(hopIndex===NODES.length-1){
+      $("frameMacDisplay").textContent = `server MAC (final frame)`;
+      logLine(`<span class="t">✓ Arrived.</span> ${to.name} decapsulates: Ethernet FCS ✓ → IP checksum ✓ → ${collect().transport.toUpperCase()} checksum ✓`);
+      logLine(`<span class="t">💬 Delivered:</span> ${JSON.stringify(collect().message.slice(0,120))}`);
+      $("verifyFcs").textContent="PASS"; $("verifyIp").textContent="PASS"; $("verifyTransport").textContent=collect().transport.toUpperCase();
+      $("verifyTr").textContent="PASS"; $("deliveredMsg").textContent=collect().message;
+      $("deliveredBox").classList.add("show");
+      $("transitStatus").textContent="Delivered! IP stayed constant; TTL fell 64→58; Ethernet MACs were rewritten at every hop.";
+      clearInterval(transitTimer); transitTimer=null; $("transitPlayBtn").textContent="▶ Play transit";
+      return;
+    }
+    const routerNote = to.name.includes("router") || to.name.includes("Backbone") || to.name.includes("Dest")
+      ? ` Router decremented TTL → ${ttl}, recomputed IP checksum, STRIPPED old Ethernet frame, built a NEW frame with new Src/Dst MACs. IP header otherwise unchanged.`
+      : ` Switch learned/forwarded by destination MAC only — it never looked at the IP header. Frame unchanged.`;
+    logLine(`<span class="t">✓</span> At ${to.name}. TTL=${ttl}. Frame Src→Dst MAC now: ${to.name.includes("switch")? from.sub+" → "+to.sub : "new router egress → next hop"} — ${to.name.includes("switch")?"frame untouched":"MACs rewritten, IP intact"}.${routerNote}`);
+    $("frameMacDisplay").textContent = to.name.includes("switch") ? `${from.sub} → (switch)` : `rewritten at ${to.name}`;
+  });
+}
+function playTransit(){
+  if(transitTimer){ clearInterval(transitTimer); transitTimer=null; $("transitPlayBtn").textContent="▶ Play transit"; return; }
+  if(hopIndex>=NODES.length-1) resetTransit();
+  if(stage<3){ stage=3; renderAll(); }
+  $("transitPlayBtn").textContent="⏸ Pause";
+  transitTimer = setInterval(stepTransit, Number($("speedSelect").value));
+}
+/* ---- Quiz ---- */
+const QUIZ=[
+ {q:"What does the destination MAC address in the first Ethernet frame point to?",opts:["The final server","Your gateway router","Any device on the internet","The DNS server"],a:1,why:"Ethernet is link-local. The first frame's destination is your gateway; routers rewrite the MAC at every hop. Only the IP destination survives end-to-end."},
+ {q:"Why does a router recompute the IP header checksum?",opts:["It changes the destination IP","It decrements TTL, changing header bytes","It encrypts the payload","It is required once per second"],a:1,why:"The checksum covers the whole header, including TTL. Decrementing TTL by 1 invalidates the old checksum, so the router must recompute it."},
+ {q:"Which field tells the receiving NIC that the Ethernet payload is IPv4?",opts:["TTL","EtherType 0x0800","Source port","FCS"],a:1,why:"EtherType 0x0800 means IPv4 (0x86DD = IPv6, 0x0806 = ARP). The NIC uses it to hand the payload to the right protocol stack."},
+ {q:"What does the FCS (frame check sequence) protect against?",opts:["Spoofing","Bit flips on the wire","Lost packets","Wrong routing"],a:1,why:"The FCS is a CRC-32 computed over the frame. Any flipped bit during transmission makes the recomputed CRC mismatch, and the frame is dropped."}
+];
+let quizAnswered = new Set(), quizScore = 0;
+function renderQuiz(){
+  $("quizBox").innerHTML = QUIZ.map((item,i)=>`<div class="quiz-q"><p>Q${i+1}. ${item.q}</p>${item.opts.map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join("")}<p class="explain" id="exp${i}">${item.why}</p></div>`).join("");
+  $("quizBox").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    const qi=Number(b.dataset.q), oi=Number(b.dataset.o);
+    if(quizAnswered.has(qi)) return; quizAnswered.add(qi);
+    const correct = oi===QUIZ[qi].a;
+    if(correct) quizScore++;
+    b.classList.add(correct?"correct":"wrong");
+    if(!correct) $("quizBox").querySelectorAll(`button[data-q="${qi}"]`)[QUIZ[qi].a].classList.add("correct");
+    $("exp"+qi).classList.add("show");
+    $("quizScore").textContent = `Score: ${quizScore} / ${quizAnswered.size} answered (of ${QUIZ.length})`;
+  }));
+}
+/* ---- Wire up ---- */
+Object.values(inputs).forEach(el=>el.addEventListener("input",()=>{ stage=0; resetTransit(); rebuild(); }));
+document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>{
+  const p=PRESETS[b.dataset.preset]; inputs.message.value=p.message; inputs.dstPort.value=p.dstPort; inputs.transport.value=p.transport;
+  stage=0; resetTransit(); rebuild();
+}));
+$("randomizeBtn").addEventListener("click",()=>{
+  const rnd=()=>Math.floor(Math.random()*256);
+  inputs.srcIP.value=`192.168.1.${rnd()||2}`; inputs.dstIP.value=`${rnd()||93}.${rnd()}.${rnd()}.${rnd()||34}`;
+  const mac=()=>Array.from({length:6},()=>Math.floor(Math.random()*256).toString(16).padStart(2,"0")).join(":").toUpperCase();
+  inputs.srcMAC.value=mac(); inputs.gwMAC.value=mac(); inputs.srcPort.value=1024+rnd()*60000;
+  stage=0; resetTransit(); rebuild();
+});
+document.querySelectorAll("#stageTrack .stage").forEach(el=>el.addEventListener("click",()=>{ stage=Number(el.dataset.stage); renderAll(); }));
+$("buildStepBtn").addEventListener("click",()=>{ if(stage<3){ stage++; renderAll(); } });
+$("autoBuildBtn").addEventListener("click",()=>{ let n=0; const iv=setInterval(()=>{ if(stage<3){stage++;renderAll();n++;} else {clearInterval(iv);} },420); });
+$("resetBuildBtn").addEventListener("click",()=>{ stage=0; renderAll(); });
+$("sendToTransitBtn").addEventListener("click",()=>{ stage=3; renderAll(); resetTransit(); document.getElementById("transit").scrollIntoView({behavior:"smooth"}); playTransit(); });
+$("transitPlayBtn").addEventListener("click",playTransit);
+$("transitStepBtn").addEventListener("click",()=>{ if(hopIndex===0 && !current) rebuild(); if(hopIndex>=NODES.length-1) resetTransit(); stepTransit(); });
+$("transitResetBtn").addEventListener("click",resetTransit);
+$("speedSelect").addEventListener("change",()=>{ if(transitTimer){ clearInterval(transitTimer); transitTimer=setInterval(stepTransit, Number($("speedSelect").value)); } });
+document.querySelectorAll("#csTabs [data-cs]").forEach(b=>b.addEventListener("click",()=>{ csTab = b.dataset.cs; csCorrupt = false; renderChecksumPanel(); }));
+$("corruptBtn").addEventListener("click",()=>{ csCorrupt = !csCorrupt; renderChecksumPanel(); });
+renderNodes(); renderQuiz(); rebuild();
+</script>
+</body>
+</html>
