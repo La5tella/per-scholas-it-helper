@@ -291,14 +291,14 @@ function routePacket(srcKey,destIp,ttl,tables){
   let currentRouter = srcKey==="C" ? "R2" : "R1";
   const visited=[];
   while(true){
-    if(visited.includes(currentRouter)){ steps.push({type:"drop",node:ROUTER_META[currentRouter].node,x:ROUTER_META[currentRouter].x,y:ROUTER_META[currentRouter].y,ttl:currentTTL,label:"Routing loop detected",detail:currentRouter+" already handled this packet. Dropping it."}); break; }
+    if(visited.includes(currentRouter)){ steps.push({type:"drop",router:currentRouter,node:ROUTER_META[currentRouter].node,x:ROUTER_META[currentRouter].x,y:ROUTER_META[currentRouter].y,ttl:currentTTL,label:"Routing loop detected",detail:currentRouter+" already handled this packet. Dropping it."}); break; }
     visited.push(currentRouter);
     const meta=ROUTER_META[currentRouter];
     currentTTL-=1;
-    if(currentTTL<=0){ steps.push({type:"drop",node:meta.node,x:meta.x,y:meta.y,ttl:0,label:meta.name+" drops packet — TTL expired",detail:meta.name+" decremented TTL to 0. The packet is discarded (ICMP Time Exceeded). TTL exists to kill loops."}); break; }
+    if(currentTTL<=0){ steps.push({type:"drop",router:currentRouter,node:meta.node,x:meta.x,y:meta.y,ttl:0,label:meta.name+" drops packet — TTL expired",detail:meta.name+" decremented TTL to 0. The packet is discarded (ICMP Time Exceeded). TTL exists to kill loops."}); break; }
     const route=longestPrefixMatch(tables[currentRouter],destIp);
-    if(!route){ steps.push({type:"drop",node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,label:meta.name+": no route to "+destIp,detail:meta.name+" looked up "+destIp+" and found no matching entry — not even a default route. Dropped (ICMP Destination Network Unreachable)."}); break; }
-    if(route.nextHop===meta.transitIp){ steps.push({type:"drop",node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,label:meta.name+": next hop is itself ("+route.nextHop+")",detail:"Route "+route.destination+" points back at "+meta.name+"’s own interface. That is a misconfiguration — dropped."}); break; }
+    if(!route){ steps.push({type:"drop",router:currentRouter,node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,label:meta.name+": no route to "+destIp,detail:meta.name+" looked up "+destIp+" and found no matching entry — not even a default route. Dropped (ICMP Destination Network Unreachable)."}); break; }
+    if(route.nextHop===meta.transitIp){ steps.push({type:"drop",router:currentRouter,node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,label:meta.name+": next hop is itself ("+route.nextHop+")",detail:"Route "+route.destination+" points back at "+meta.name+"’s own interface. That is a misconfiguration — dropped."}); break; }
     steps.push({type:"router",node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,router:currentRouter,route:route,label:meta.name+": matched "+route.destination+" → "+route.nextHop,detail:meta.name+" decremented TTL to "+currentTTL+" and chose "+route.destination+" (next hop "+route.nextHop+", via "+route.iface+")."});
     if(route.nextHop==="direct"){
       steps.push({type:"deliver",node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,label:"Delivered on "+meta.name+"’s "+route.iface+" subnet",detail:route.destination+" is directly connected, so "+meta.name+" forwards the frame to "+destIp+" on "+route.iface+". Source and destination IPs never changed."});
@@ -321,19 +321,21 @@ const $=id=>document.getElementById(id);
 const QUIZ=[
  {q:"Subnetting 192.168.0.0/24 into /26 gives how many subnets, and how many usable hosts each?",opts:["2 subnets, 126 hosts each","4 subnets, 62 hosts each","4 subnets, 64 hosts each","8 subnets, 30 hosts each"],answer:1,why:"Borrowing 2 bits → 2² = 4 subnets. 6 host bits → 2⁶ − 2 = 62 (subtract the network and broadcast addresses)."},
  {q:"A router has 192.168.0.0/16, 192.168.1.0/24, and 0.0.0.0/0. A packet for 192.168.1.99 arrives. Which route wins?",opts:["The /16 — it was listed first","0.0.0.0/0 — it matches everything","The /24 — longest prefix match","Whichever has the lowest metric, even if shorter"],answer:2,why:"Longest prefix wins, regardless of table order. The /24 is the most specific match; the default route only wins when nothing longer matches."},
- {q:"In 192.168.0.64/26, which address is the broadcast?",opts:["192.168.0.127","192.168.0.65","192.168.0.128","192.168.0.64"],answer:0,why:"The /26 block starting at .64 spans .64–.127. All host bits 1 = .127 (broadcast). .64 is the network address itself."},
- {q:"A packet with TTL 1 reaches a router. What happens?",opts:["It is forwarded with TTL 1","The router decrements TTL to 0 and drops it","TTL only matters at the destination","The router resets TTL to 64"],answer:1,why:"Every router decrements TTL by 1. Reaching 0 means the packet is dropped (ICMP Time Exceeded) — that is what stops routing loops."},
- {q:"Two hosts on 192.168.1.0/24 want to talk. What do they use?",opts:["Their default gateway","Each other directly — same subnet, no router","A /30 transit link","The Internet gateway 203.0.113.1"],answer:1,why:"Same subnet = direct delivery (ARP finds the destination MAC). Gateways are only for destinations outside the local subnet."},
- {q:"Why do router-to-router transit links use /30?",opts:["It gives 254 hosts for the link","It has exactly 2 usable addresses — one per router","It is the only prefix routers understand","It disables TTL"],answer:1,why:"A /30 has 4 addresses: network, 2 usable, broadcast. Exactly one usable address per router, no room for hosts."}
+ {q:"In 192.168.0.64/26, which address is the broadcast?",opts:["192.168.0.64","192.168.0.65","192.168.0.128","192.168.0.127"],answer:3,why:"The /26 block starting at .64 spans .64–.127. All host bits 1 = .127 (broadcast). .64 is the network address itself."},
+ {q:"A packet with TTL 1 reaches a router. What happens?",opts:["The router decrements TTL to 0 and drops it","It is forwarded with TTL 1","TTL only matters at the destination","The router resets TTL to 64"],answer:0,why:"Every router decrements TTL by 1. Reaching 0 means the packet is dropped (ICMP Time Exceeded) — that is what stops routing loops."},
+ {q:"Two hosts on 192.168.1.0/24 want to talk. What do they use?",opts:["Their default gateway","A /30 transit link","Each other directly — same subnet, no router","The Internet gateway 203.0.113.1"],answer:2,why:"Same subnet = direct delivery (ARP finds the destination MAC). Gateways are only for destinations outside the local subnet."},
+ {q:"Why do router-to-router transit links use /30?",opts:["It has exactly 2 usable addresses — one per router","It gives 254 hosts for the link","It is the only prefix routers understand","It disables TTL"],answer:0,why:"A /30 has 4 addresses: network, 2 usable, broadcast. Exactly one usable address per router, no room for hosts."}
 ];
 let state={subnets:[],selectedSubnet:null,tables:JSON.parse(JSON.stringify(DEFAULT_ROUTES)),steps:[],stepIndex:-1,autoTimer:null,animId:null,missions:{m1:false,m2:false,m3:false,m4ttl2:false,m4ttl3:false},quiz:{}};
 const LINK_BY_PAIR={"node-A|node-R1":"link-A-R1","node-B|node-R1":"link-B-R1","node-R1|node-R2":"link-R1-R2","node-R2|node-C":"link-R2-C","node-R2|node-WAN":"link-R2-WAN"};
+// Link geometry matches the SVG <path> endpoints (node-edge anchors).
+const LINK_GEOM={"node-A|node-R1":[[210,70],[380,70]],"node-B|node-R1":[[210,270],[380,270]],"node-R1|node-R2":[[520,170],[660,170]],"node-R2|node-C":[[800,170],[870,170]],"node-R2|node-WAN":[[730,110],[730,50]]};
 function renderBitStrip(baseBp,newPrefix){
   const strip=$("bitStrip"); strip.innerHTML="";
   for(let i=0;i<32;i++){
     const d=document.createElement("div");
     d.className="bit "+(i<baseBp?"net":(i<newPrefix?"borrowed":"host"));
-    d.textContent=""; d.title="Bit "+i+" — "+(i<baseBp?"base network":(i<newPrefix?"borrowed subnet bit":"host bit"));
+    d.textContent=(i%2===0?"1":"0"); d.title="Bit "+i+" — "+(i<baseBp?"base network":(i<newPrefix?"borrowed subnet bit":"host bit"));
     strip.appendChild(d);
   }
   $("newPrefixLabel").textContent="/"+newPrefix;
@@ -372,11 +374,16 @@ function renderRoutingTables(){
   if(h3){ const old=h3.querySelector(".pill"); if(old) old.remove(); if(!state.tables.R2.some(r=>r.destination==="0.0.0.0/0")){ const p=document.createElement("span"); p.className="pill bad"; p.textContent="no default route"; h3.appendChild(p); } }
 }
 function setNodeActive(id,on){ const g=$(id); if(g) g.querySelector(".node").classList.toggle("active",!!on); }
-function animatePacket(toX,toY){
+function animateAlong(waypoints){
   if(state.animId) cancelAnimationFrame(state.animId);
   const p=$("packet"), l=$("packetLabel");
-  const fromX=Number(p.getAttribute("cx")), fromY=Number(p.getAttribute("cy")), start=performance.now(), dur=420;
-  const tick=t=>{ const k=Math.min(1,(t-start)/dur); const x=fromX+(toX-fromX)*k, y=fromY+(toY-fromY)*k; p.setAttribute("cx",x); p.setAttribute("cy",y); l.setAttribute("x",x); l.setAttribute("y",y+4); if(k<1) state.animId=requestAnimationFrame(tick); };
+  const start=performance.now(), dur=480;
+  const segLens=[]; let total=0;
+  for(let i=1;i<waypoints.length;i++){ const d=Math.hypot(waypoints[i][0]-waypoints[i-1][0],waypoints[i][1]-waypoints[i-1][1]); segLens.push(d); total+=d; }
+  const tick=t=>{ const k=Math.min(1,(t-start)/dur); let dist=total*k, x=waypoints[0][0], y=waypoints[0][1];
+    for(let i=0;i<segLens.length;i++){ if(dist<=segLens[i]){ const f=segLens[i]?dist/segLens[i]:1; x=waypoints[i][0]+(waypoints[i+1][0]-waypoints[i][0])*f; y=waypoints[i][1]+(waypoints[i+1][1]-waypoints[i][1])*f; break; } dist-=segLens[i]; x=waypoints[i+1][0]; y=waypoints[i+1][1]; }
+    p.setAttribute("cx",x); p.setAttribute("cy",y); l.setAttribute("x",x); l.setAttribute("y",y+4);
+    if(k<1) state.animId=requestAnimationFrame(tick); };
   state.animId=requestAnimationFrame(tick);
 }
 function renderStep(){
@@ -386,7 +393,15 @@ function renderStep(){
   document.querySelectorAll(".link").forEach(n=>n.classList.remove("active"));
   if(s.node) setNodeActive(s.node,true);
   if(prev && s.node!==prev.node){ const lid=LINK_BY_PAIR[prev.node+"|"+s.node]||LINK_BY_PAIR[s.node+"|"+prev.node]; if(lid) $(lid).classList.add("active"); }
-  if(s.x!==undefined) animatePacket(s.x,s.y);
+  if(s.x!==undefined){
+    const key=prev&&prev.node?prev.node+"|"+s.node:"";
+    const geom=LINK_GEOM[key]||LINK_GEOM[s.node+"|"+(prev&&prev.node)];
+    if(geom && prev && prev.node!==s.node){
+      const fwd=!!LINK_GEOM[key];
+      const a=fwd?geom[0]:geom[1], b=fwd?geom[1]:geom[0];
+      animateAlong([[Number($("packet").getAttribute("cx")),Number($("packet").getAttribute("cy"))],a,b,[s.x,s.y]]);
+    } else animateAlong([[Number($("packet").getAttribute("cx")),Number($("packet").getAttribute("cy"))],[s.x,s.y]]);
+  }
   $("currentStepLabel").textContent="Step "+(state.stepIndex+1)+" of "+state.steps.length+" — "+s.label;
   $("hSrc").textContent=HOSTS[$("srcHost").value].ip; $("hDst").textContent=$("destIp").value.trim(); $("hTtl").textContent=s.ttl; $("hAt").textContent=s.node?$(s.node).querySelector(".node-label").textContent:"—";
   $("hRoute").textContent=s.route?s.route.destination:"—"; $("hNext").textContent=s.route?s.route.nextHop:"—";
