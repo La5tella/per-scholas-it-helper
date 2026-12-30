@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subnet Routing Lab — Split a Network, Route a Packet</title>
+<style>
+:root{--bg:#070b14;--bg2:#0c1424;--card:#101a2e;--card2:#14213a;--line:#22345a;--text:#e8eefc;--muted:#9db0d4;--accent:#38bdf8;--accent2:#818cf8;--green:#34d399;--amber:#fbbf24;--pink:#f472b6;--orange:#fb923c;--red:#f87171;--radius:16px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--sans);background:radial-gradient(900px 500px at 15% -5%,#1e3a8a55,transparent),radial-gradient(800px 500px at 90% 0%,#7c3aed44,transparent),var(--bg);color:var(--text);line-height:1.55}
+a{color:var(--accent)}header{position:sticky;top:0;z-index:20;background:#070b14dd;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav{max-width:1180px;margin:auto;display:flex;gap:18px;align-items:center;padding:14px 20px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:20px}.logo span{color:var(--accent)}
+.nav nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}.nav nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:14px}.nav nav a:hover{color:var(--text)}
+main{max-width:1180px;margin:auto;padding:28px 20px 60px}
+.hero{padding:34px 28px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(135deg,#12244d,#0c1424 55%,#22124a)}
+.hero h1{font-size:clamp(32px,5vw,54px);line-height:1.05;margin:.1em .3em .3em 0}.hero h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--muted);max-width:780px;font-size:17px;margin:0}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.badge{border:1px solid var(--line);background:#0a1325;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}.badge b{color:var(--green)}
+section{margin-top:36px}.sec-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.sec-head .num{background:var(--accent);color:#04101f;font-weight:900;border-radius:8px;padding:3px 10px;font-family:var(--mono)}
+.sec-head h2{margin:0;font-size:28px}.sec-head p{margin:0;color:var(--muted)}
+.grid{display:grid;gap:16px}.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.card h3{margin-top:0}.muted{color:var(--muted)}small{color:var(--muted)}
+label{display:block;font-weight:700;font-size:13px;margin:12px 0 5px}label:first-of-type{margin-top:0}
+input,select{width:100%;background:#081020;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font:inherit;font-family:var(--mono)}
+button{background:var(--accent);color:#04101f;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;margin:6px 6px 0 0}
+button.secondary{background:#1b2a4d;color:var(--text);border:1px solid var(--line)}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13.5px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-family:var(--sans);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+tr.clickable{cursor:pointer}tr.clickable:hover, tr.selected{background:#38bdf522}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;font-family:var(--sans)}
+.ok{background:#34d39922;color:var(--green)} .bad{background:#f8717122;color:var(--red)} .warn{background:#fbbf2422;color:var(--amber)} .info{background:#38bdf822;color:var(--accent)}
+.mono{font-family:var(--mono)} .big{font-size:22px;font-weight:800;font-family:var(--mono)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono);text-align:right}
+.binary{font-family:var(--mono);font-size:13px;word-break:break-all;line-height:1.9}
+.binary .net{color:var(--accent);font-weight:700}.binary .host{color:var(--amber)}
+svg{width:100%;height:auto;display:block}
+.node{fill:#14213a;stroke:#22345a;stroke-width:1.5}.node.active{stroke:var(--accent);stroke-width:3;fill:#123a5e}
+.node-label{fill:var(--text);font:700 13px var(--sans)}.node-sub{fill:var(--muted);font:12px var(--mono)}
+.link{stroke:#3b5a94;stroke-width:2;stroke-dasharray:6 4}.link.active{stroke:var(--accent);stroke-width:3;stroke-dasharray:none}
+#packet{fill:var(--pink);stroke:#fff;stroke-width:1.5;transition:cx .6s,cy .6s}
+.log{background:#050a15;border:1px solid var(--line);border-radius:12px;padding:14px;font-family:var(--mono);font-size:13px;min-height:120px;max-height:280px;overflow:auto;white-space:pre-wrap}
+.log .hop{color:var(--accent)} .log .bad{color:var(--red)} .log .ok{color:var(--green)}
+.quiz-q{border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px;background:#0b1528}
+.quiz-q label{display:block;margin:8px 0;font-weight:500;cursor:pointer}
+.feedback{margin-top:8px;font-weight:700}
+footer{margin-top:44px;color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:18px}
+#statusBanner{display:none;margin-top:14px;padding:12px 16px;border-radius:12px;font-weight:700}
+#statusBanner.ok{display:block;background:#34d3991f;border:1px solid var(--green);color:var(--green)}
+#statusBanner.bad{display:block;background:#f871711f;border:1px solid var(--red);color:var(--red)}
+</style>
+</head>
+<body>
+<header><div class="nav"><div class="logo">Subnet <span>Routing</span> Lab</div>
+<nav><a href="#compose">1 · Subnet</a><a href="#topology">2 · Topology</a><a href="#send">3 · Send Packet</a><a href="#inspect">4 · Inspect</a><a href="#quiz">5 · Quiz</a></nav></div></header>
+<main>
+<div class="hero"><h1>Split a network.<br><span>Route a packet.</span></h1>
+<p>Start with one big network. Borrow bits from the host portion to make subnets, then watch a packet leave a host, hit its gateway, get longest-prefix-matched by two routers, and either arrive — or die on a missing route / expired TTL.</p>
+<div class="badges"><span class="badge">✓ Real CIDR math</span><span class="badge">✓ Longest-prefix match</span><span class="badge">✓ Hop-by-hop TTL</span><span class="badge">✓ Works from <b>file://</b> — double-click this file</span></div>
+</div>
+
+<section id="compose">
+<div class="sec-head"><span class="num">1</span><h2>Compose &amp; subnet</h2><p>Pick a base network, borrow host bits with a longer prefix, get every subnet.</p></div>
+<div class="grid grid2">
+<div class="card">
+<h3>Base network</h3>
+<div class="grid grid2"><div><label for="baseIp">Base network address</label><input id="baseIp" value="192.168.0.0"></div>
+<div><label for="basePrefix">Base prefix length</label><input id="basePrefix" type="number" min="0" max="32" value="24"></div></div>
+<label for="newPrefix">New prefix length (longer = smaller subnets)</label>
+<input id="newPrefix" type="number" min="0" max="32" value="26">
+<p class="muted">Borrowing <b class="mono" id="borrowedLabel">2 bits</b> → <b class="mono" id="subnetCountLabel">4 subnets</b> · <b class="mono" id="hostCountLabel">62 hosts each</b>. A /26 keeps the first 26 bits fixed as the network part; the last 6 bits vary per host.</p>
+<div>
+<button id="presetA" type="button">Preset: 192.168.0.0/24 → /26</button>
+<button id="presetB" type="button" class="secondary">Preset: 10.0.0.0/16 → /20</button>
+<button id="presetC" type="button" class="secondary">Preset: 172.16.0.0/22 → /24</button>
+</div>
+<button id="buildSubnets" type="button">🔨 Build subnets</button>
+<button id="validateBtn" type="button" class="secondary">Check a host address</button>
+<div class="grid grid2"><div><label for="checkIp">Host address to check</label><input id="checkIp" value="192.168.0.10"></div>
+<div><label for="checkPrefix">In prefix</label><input id="checkPrefix" type="number" min="0" max="32" value="26"></div></div>
+<div id="checkResult" class="feedback" aria-live="polite"></div>
+</div>
+<div class="card"><h3>Why this works</h3>
+<p class="muted">A prefix <span class="mono">/n</span> means the first <span class="mono">n</span> bits identify the network and the remaining <span class="mono">32 − n</span> bits identify hosts. Subnetting borrows bits from the host side: going from /24 to /26 borrows 2 bits → 2² = 4 networks, leaving 6 host bits → 2⁶ − 2 = 62 usable hosts (the all-zeros host part is the network address; all-ones is the broadcast).</p>
+<dl class="kv"><dt>Network address</dt><dd id="sumNetwork">—</dd><dt>Broadcast</dt><dd id="sumBroadcast">—</dd><dt>Usable hosts</dt><dd id="sumUsable">—</dd><dt>Wildcard mask</dt><dd id="sumWildcard">—</dd></dl>
+<p class="muted">Click any subnet row — it loads into the Inspector (step 4).</p></div>
+</div>
+<div class="card" style="margin-top:16px"><h3>Subnet table</h3><div style="overflow:auto"><table id="subnetTable" aria-label="Subnet table"><thead><tr><th>#</th><th>Network</th><th>Broadcast</th><th>First usable</th><th>Last usable</th><th>Usable hosts</th><th>Wildcard</th></tr></thead><tbody></tbody></table></div>
+<p id="subnetError" class="feedback" style="color:var(--red)"></p></div>
+</section>
+
+<section id="topology">
+<div class="sec-head"><span class="num">2</span><h2>Topology &amp; routing tables</h2><p>Two routers, three LANs, one transit link. Routers only forward — they never deliver to their own subnet unless it is connected.</p></div>
+<div class="card">
+<svg id="topoSvg" viewBox="0 0 960 360" role="img" aria-label="Network topology diagram">
+<line class="link" id="link-A-R1" x1="120" y1="70" x2="380" y2="70"/><line class="link" id="link-B-R1" x1="120" y1="290" x2="380" y2="290"/><line class="link" id="link-R1-R2" x1="520" y1="180" x2="660" y2="180"/>
+<line class="link" id="link-R2-C" x1="760" y1="180" x2="900" y2="180"/>
+<g id="node-A"><rect class="node" x="30" y="35" width="180" height="70" rx="12"/><text class="node-label" x="120" y="63" text-anchor="middle">Host A</text><text class="node-sub" x="120" y="84" text-anchor="middle">192.168.1.10/24</text></g>
+<g id="node-B"><rect class="node" x="30" y="255" width="180" height="70" rx="12"/><text class="node-label" x="120" y="283" text-anchor="middle">Host B</text><text class="node-sub" x="120" y="304" text-anchor="middle">192.168.2.20/24</text></g>
+<g id="node-R1"><rect class="node" x="380" y="145" width="140" height="70" rx="12"/><text class="node-label" x="450" y="173" text-anchor="middle">Router R1</text><text class="node-sub" x="450" y="194" text-anchor="middle">gw .1 · .1 · .1</text></g>
+<g id="node-R2"><rect class="node" x="660" y="145" width="140" height="70" rx="12"/><text class="node-label" x="730" y="173" text-anchor="middle">Router R2</text><text class="node-sub" x="730" y="194" text-anchor="middle">gw 10.0.0.1</text></g>
+<g id="node-C"><rect class="node" x="800" y="145" width="140" height="70" rx="12"/><text class="node-label" x="870" y="173" text-anchor="middle">Host C</text><text class="node-sub" x="870" y="194" text-anchor="middle">10.0.0.5/24</text></g>
+<circle id="packet" cx="120" cy="70" r="11"/><text id="packetLabel" x="120" y="75" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">P</text>
+</svg>
+<p class="muted">Host A’s gateway is R1 (192.168.1.1). Host C’s gateway is R2 (10.0.0.1). Transit link: <span class="mono">172.16.0.0/30</span> — R1 is .1, R2 is .2. A /30 has only 2 usable addresses, exactly what a point-to-point link needs. Click a route row below to highlight the matching decision.</p>
+</div>
+<div class="grid grid2" style="margin-top:16px">
+<div class="card"><h3>Router R1 — routing table</h3><div style="overflow:auto"><table id="r1Table" aria-label="Router R1 routing table"><thead><tr><th>Destination</th><th>Next hop</th><th>Interface</th></tr></thead><tbody></tbody></table></div><p class="muted">The <span class="mono">0.0.0.0/0</span> row is the default route: it matches everything, but only wins when no longer prefix matches.</p></div>
+<div class="card"><h3>Router R2 — routing table</h3><div style="overflow:auto"><table id="r2Table" aria-label="Router R2 routing table"><thead><tr><th>Destination</th><th>Next hop</th><th>Interface</th></tr></thead><tbody></tbody></table></div><p class="muted">Note R2 has <b>no</b> route to <span class="mono">192.168.3.0/24</span> in this scenario — send there and watch what happens.</p></div>
+</div>
+</section>
+
+<section id="send">
+<div class="sec-head"><span class="num">3</span><h2>Send a packet</h2><p>Step through each hop. The source IP never changes; TTL counts down; the route is re-decided at every router by longest-prefix match.</p></div>
+<div class="card">
+<div class="grid grid3">
+<div><label for="srcHost">Source host</label><select id="srcHost"><option value="A">Host A — 192.168.1.10</option><option value="B">Host B — 192.168.2.20</option><option value="C">Host C — 10.0.0.5</option></select></div>
+<div><label for="destIp">Destination IP</label><input id="destIp" value="10.0.0.5"><p class="muted">Try: 192.168.1.99 (same LAN), 192.168.2.20, 192.168.3.5 (no route), 203.0.113.9 (R1’s default sends it on — but R2 has no default).</p></div>
+<div><label for="ttlInput">Initial TTL</label><input id="ttlInput" type="number" min="1" max="255" value="4"></div>
+</div>
+<button id="startBtn" type="button">▶ Start / Reset</button>
+<button id="stepBtn" type="button" class="secondary" disabled>Step →</button>
+<button id="autoBtn" type="button" class="secondary" disabled>▶ Auto</button>
+<button id="resetBtn" type="button" class="ghost">Reset</button>
+<div id="statusBanner" role="status"></div>
+<div style="margin-top:14px"><div class="big" id="currentStepLabel">Ready — pick a destination and press Start.</div>
+<p class="muted mono" id="currentDetail">—</p></div>
+</div>
+<div class="grid grid2" style="margin-top:16px">
+<div class="card"><h3>Hop log</h3><div class="log" id="hopLog" aria-live="polite">No packet yet.</div></div>
+<div class="card"><h3>Current router decision</h3><div id="decisionBox" class="muted">Start a packet to see which route longest-prefix match picks, and why a shorter match loses.</div>
+<h3 style="margin-top:18px">Invariants</h3><p class="muted">• Source &amp; destination IP: <b style="color:var(--green)">unchanged</b> at every hop.<br>• TTL: <b style="color:var(--amber)">decrements by 1</b> at each router; at 0 the packet is dropped.<br>• Next hop: <b style="color:var(--accent)">re-decided</b> from that router’s own table — routers don’t trust the previous router’s choice.</p></div>
+</div>
+</section>
+
+<section id="inspect">
+<div class="sec-head"><span class="num">4</span><h2>Inspect a subnet</h2><p>Click a subnet row in step 1 (or use the controls) to see the bits split into network vs. host.</p></div>
+<div class="card">
+<div class="grid grid3">
+<div><label for="inspIp">Network</label><input id="inspIp" value="192.168.0.64"></div>
+<div><label for="inspPrefix">Prefix</label><input id="inspPrefix" type="number" min="0" max="32" value="26"></div>
+<div><label for="inspTest">Test an address</label><input id="inspTest" value="192.168.0.127"></div>
+</div>
+<button id="inspectBtn" type="button">Inspect</button>
+<div class="grid grid2" style="margin-top:16px">
+<div><div class="binary" id="binaryView">—</div><p class="muted"><span class="binary"><span class="net">■</span> network bits</span> &nbsp; <span class="binary"><span class="host">■</span> host bits</span></p></div>
+<div><dl class="kv"><dt>Mask</dt><dd id="inspMask">—</dd><dt>Wildcard</dt><dd id="inspWildcard">—</dd><dt>Broadcast</dt><dd id="inspBroadcast">—</dd><dt>First usable</dt><dd id="inspFirst">—</dd><dt>Last usable</dt><dd id="inspLast">—</dd><dt>Usable hosts</dt><dd id="inspCount">—</dd><dt>Test result</dt><dd id="inspTestResult">—</dd></dl></div>
+</div></div>
+</section>
+
+<section id="quiz">
+<div class="sec-head"><span class="num">5</span><h2>Quiz</h2><p>Answer from what you just built — no lookup needed.</p></div>
+<div class="card">
+<form id="quizForm">
+<div class="quiz-q"><p><b>Q1.</b> Subnetting 192.168.0.0/24 into /26 gives how many subnets, and how many usable hosts each?</p>
+<label><input type="radio" name="q1" value="a"> 2 subnets, 126 hosts each</label>
+<label><input type="radio" name="q1" value="b"> 4 subnets, 62 hosts each</label>
+<label><input type="radio" name="q1" value="c"> 4 subnets, 64 hosts each</label></div>
+<div class="quiz-q"><p><b>Q2.</b> A packet for 192.168.1.99 arrives at a router that has both 192.168.0.0/16 and 192.168.1.0/24. Which wins?</p>
+<label><input type="radio" name="q2" value="a"> The /16 — it is listed first</label>
+<label><input type="radio" name="q2" value="b"> The /24 — longest prefix match</label>
+<label><input type="radio" name="q2" value="c"> The default route 0.0.0.0/0</label></div>
+<div class="quiz-q"><p><b>Q3.</b> In 192.168.0.64/26, which address is the broadcast?</p>
+<label><input type="radio" name="q3" value="a"> 192.168.0.65</label>
+<label><input type="radio" name="q3" value="b"> 192.168.0.127</label>
+<label><input type="radio" name="q3" value="c"> 192.168.0.128</label></div>
+<div class="quiz-q"><p><b>Q4.</b> A packet with TTL 1 reaches a router. What happens?</p>
+<label><input type="radio" name="q4" value="a"> It is forwarded with TTL 0</label>
+<label><input type="radio" name="q4" value="b"> The router decrements TTL to 0 and drops it</label>
+<label><input type="radio" name="q4" value="c"> TTL only matters at the destination</label></div>
+<div class="quiz-q"><p><b>Q5.</b> Two hosts on 192.168.1.0/24 want to talk. What do they use?</p>
+<label><input type="radio" name="q5" value="a"> Their default gateway</label>
+<label><input type="radio" name="q5" value="b"> Each other directly — same subnet, no router needed</label>
+<label><input type="radio" name="q5" value="c"> A /30 transit link</label></div>
+<button type="submit">Grade quiz</button>
+<button type="button" id="quizReset" class="secondary">Reset quiz</button>
+<div class="feedback" id="quizResult" aria-live="polite"></div>
+</form></div>
+</section>
+<footer>Subnet Routing Lab · Single file, no dependencies. Open this file directly in any browser (<span class="mono">file://</span>). Nothing is sent anywhere.</footer>
+</main>
+<script>
+"use strict";
+// PURE-LOGIC-START
+function parseIPv4(str){ if(typeof str!=="string") return null; const parts=str.trim().split("."); if(parts.length!==4) return null; const oct=[]; for(const p of parts){ if(!/^\d+$/.test(p)) return null; const n=Number(p); if(n<0||n>255) return null; oct.push(n); } return oct; }
+function ipToInt(oct){ return ((oct[0]<<24)>>>0) + (oct[1]<<16) + (oct[2]<<8) + oct[3]; }
+function intToOct(n){ n>>>=0; return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]; }
+function formatIPv4(oct){ return oct.join("."); }
+function intToIp(n){ return formatIPv4(intToOct(n)); }
+function maskInt(prefix){ if(!Number.isInteger(prefix)||prefix<0||prefix>32) return null; if(prefix===0) return 0; return (0xFFFFFFFF << (32-prefix))>>>0; }
+function maskIp(prefix){ const m=maskInt(prefix); return m===null?null:intToIp(m); }
+function wildcardIp(prefix){ const m=maskInt(prefix); return m===null?null:intToIp((~m)>>>0); }
+function networkInt(ipInt,prefix){ return (ipInt & maskInt(prefix))>>>0; }
+function broadcastInt(ipInt,prefix){ return (networkInt(ipInt,prefix) | (~maskInt(prefix))>>>0)>>>0; }
+function subnetInfo(ipStr,prefix){
+  const oct=parseIPv4(ipStr); if(!oct||maskInt(prefix)===null) return null;
+  const ipInt=ipToInt(oct), net=networkInt(ipInt,prefix), bc=broadcastInt(ipInt,prefix);
+  const isPointToPoint = prefix===31; const isHostRoute = prefix===32;
+  let first,last,count;
+  if(isHostRoute){ first=last=net; count=1; }
+  else if(isPointToPoint){ first=net; last=net+1; count=2; }
+  else if(prefix===0){ first=net+1; last=bc-1; count=4294967294; }
+  else { first=net+1; last=bc-1; count=bc-net-1; }
+  return {input:ipStr,prefix,network:intToIp(net),broadcast:intToIp(bc),firstUsable:intToIp(first),lastUsable:intToIp(last),usableCount:count,mask:maskIp(prefix),wildcard:wildcardIp(prefix),networkInt:net,broadcastInt:bc,firstInt:first,lastInt:last};
+}
+function splitIntoSubnets(baseIp,basePrefix,newPrefix){
+  const base=subnetInfo(baseIp,basePrefix); if(!base) return null;
+  if(!Number.isInteger(newPrefix)||newPrefix<basePrefix||newPrefix>32) return null;
+  const count=Math.pow(2,newPrefix-basePrefix); const size=Math.pow(2,32-newPrefix);
+  const out=[]; for(let i=0;i<count;i++){ const info=subnetInfo(intToIp(base.networkInt+i*size),newPrefix); if(info) out.push(info); }
+  return out;
+}
+function isInSubnet(ipStr,networkStr,prefix){
+  const a=parseIPv4(ipStr), b=parseIPv4(networkStr); if(!a||!b||maskInt(prefix)===null) return false;
+  return networkInt(ipToInt(a),prefix)===networkInt(ipToInt(b),prefix);
+}
+function validateHost(ipStr,networkStr,prefix){
+  const info=subnetInfo(networkStr,prefix); const oct=parseIPv4(ipStr);
+  if(!info) return {valid:false,reason:"Invalid network or prefix."};
+  if(!oct) return {valid:false,reason:"Not a valid IPv4 address."};
+  const n=ipToInt(oct);
+  if(n<info.networkInt||n>info.broadcastInt) return {valid:false,reason:"Outside the subnet "+info.network+"/"+prefix+"."};
+  if(n===info.networkInt) return {valid:false,reason:"That is the network address, not a host."};
+  if(n===info.broadcastInt) return {valid:false,reason:"That is the broadcast address, not a host."};
+  return {valid:true,reason:"Usable host address in "+info.network+"/"+prefix+"."};
+}
+function longestPrefixMatch(routes,destIp){
+  const oct=parseIPv4(destIp); if(!oct) return null;
+  const dest=ipToInt(oct); let best=null;
+  for(const r of routes){ const parts=r.destination.split("/"); const net=parseIPv4(parts[0]); const p=Number(parts[1]);
+    if(!net||!Number.isInteger(p)||maskInt(p)===null) continue;
+    if(networkInt(dest,p)!==networkInt(ipToInt(net),p)) continue;
+    if(!best||p>best.prefix||(p===best.prefix&&(r.metric??0)<(best.metric??0))) best={...r,prefix:p};
+  }
+  return best;
+}
+function binaryString(ipStr,prefix){
+  const oct=parseIPv4(ipStr); if(!oct) return null;
+  const bits=oct.map(o=>o.toString(2).padStart(8,"0")).join("");
+  return {networkBits:bits.slice(0,prefix),hostBits:bits.slice(prefix),octets:oct.map(o=>o.toString(2).padStart(8,"0"))};
+}
+const HOSTS={
+  A:{name:"Host A",ip:"192.168.1.10",prefix:24,subnet:"192.168.1.0",gateway:"192.168.1.1",node:"node-A",x:120,y:70},
+  B:{name:"Host B",ip:"192.168.2.20",prefix:24,subnet:"192.168.2.0",gateway:"192.168.2.1",node:"node-B",x:120,y:290},
+  C:{name:"Host C",ip:"10.0.0.5",prefix:24,subnet:"10.0.0.0",gateway:"10.0.0.1",node:"node-C",x:870,y:180}
+};
+const ROUTER_TABLES={
+  R1:[{destination:"192.168.1.0/24",nextHop:"direct",iface:"LAN-A"},{destination:"192.168.2.0/24",nextHop:"direct",iface:"LAN-B"},{destination:"172.16.0.0/30",nextHop:"direct",iface:"Transit"},{destination:"10.0.0.0/24",nextHop:"172.16.0.2",iface:"Transit"},{destination:"0.0.0.0/0",nextHop:"172.16.0.2",iface:"Transit"}],
+  R2:[{destination:"10.0.0.0/24",nextHop:"direct",iface:"LAN-C"},{destination:"172.16.0.0/30",nextHop:"direct",iface:"Transit"},{destination:"192.168.1.0/24",nextHop:"172.16.0.1",iface:"Transit"},{destination:"192.168.2.0/24",nextHop:"172.16.0.1",iface:"Transit"}]
+};
+const ROUTER_META={
+  R1:{name:"Router R1",node:"node-R1",x:450,y:180,interfaces:{"LAN-A":"192.168.1.1","LAN-B":"192.168.2.1","Transit":"172.16.0.1"}},
+  R2:{name:"Router R2",node:"node-R2",x:730,y:180,interfaces:{"LAN-C":"10.0.0.1","Transit":"172.16.0.2"}}
+};
+// Route a packet: returns array of steps. Each step: {type, node, label, detail, router?, route?, ttl}
+function routePacket(srcKey,destIp,ttl){
+  const src=HOSTS[srcKey]; if(!src||!parseIPv4(destIp)) return null;
+  const steps=[]; let currentTTL=ttl;
+  steps.push({type:"src",node:src.node,x:src.x,y:src.y,ttl:currentTTL,label:src.name+" sends → "+destIp,detail:src.name+" ("+src.ip+"/"+src.prefix+") checks: is "+destIp+" in its own subnet "+src.subnet+"/"+src.prefix+"?"});
+  if(isInSubnet(destIp,src.subnet,src.prefix)){
+    steps.push({type:"deliver",node:src.node,x:src.x,y:src.y,ttl:currentTTL,label:"Same subnet — delivered directly",detail:"Destination is in "+src.subnet+"/"+src.prefix+". No gateway, no router, TTL untouched. In a real LAN the sender ARP-broadcasts for the destination MAC."});
+    return steps;
+  }
+  steps.push({type:"gateway",node:src.node,x:src.x,y:src.y,ttl:currentTTL,label:"Not local — send to gateway "+src.gateway,detail:"Destination is outside "+src.subnet+"/"+src.prefix+", so "+src.name+" wraps the packet for its default gateway "+src.gateway+" and keeps "+destIp+" as the final destination."});
+  let currentRouter = srcKey==="C" ? "R2" : "R1";
+  const visited=[];
+  while(true){
+    if(visited.includes(currentRouter)){ steps.push({type:"drop",node:ROUTER_META[currentRouter].node,x:ROUTER_META[currentRouter].x,y:ROUTER_META[currentRouter].y,ttl:currentTTL,label:"Routing loop detected",detail:currentRouter+" already handled this packet. Dropping it."}); break; }
+    visited.push(currentRouter);
+    const meta=ROUTER_META[currentRouter];
+    currentTTL-=1;
+    if(currentTTL<=0){ steps.push({type:"drop",node:meta.node,x:meta.x,y:meta.y,ttl:0,label:meta.name+" drops packet — TTL expired",detail:meta.name+" decremented TTL to 0. The packet is discarded and the sender gets an ICMP \"Time Exceeded\". TTL exists to stop loops."}); break; }
+    const route=longestPrefixMatch(ROUTER_TABLES[currentRouter],destIp);
+    if(!route){ steps.push({type:"drop",node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,label:meta.name+": no route to "+destIp,detail:meta.name+" looked up "+destIp+" and found no matching entry — not even a default route. It drops the packet (ICMP Destination Network Unreachable)."}); break; }
+    const connected = route.nextHop==="direct";
+    steps.push({type:"router",node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,router:currentRouter,route:route,label:meta.name+": matched "+route.destination+" → "+route.nextHop,detail:meta.name+" decremented TTL to "+currentTTL+" and chose "+route.destination+" (next hop "+route.nextHop+", via "+route.iface+")."});
+    if(connected){
+      steps.push({type:"deliver",node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,label:"Delivered on "+meta.name+"’s "+route.iface+" subnet",detail:route.destination+" is a directly connected network, so "+meta.name+" forwards the frame to "+destIp+" on "+route.iface+". Source and destination IPs never changed."});
+      break;
+    }
+    const nextRouter = (currentRouter==="R1"&&route.nextHop==="172.16.0.2")?"R2":(currentRouter==="R2"&&route.nextHop==="172.16.0.1")?"R1":null;
+    if(!nextRouter){ steps.push({type:"deliver",node:meta.node,x:meta.x,y:meta.y,ttl:currentTTL,label:"Forwarded off-network via "+route.nextHop,detail:"Next hop "+route.nextHop+" is outside this lab’s topology (e.g. the Internet). The packet leaves via "+route.iface+"; the lab’s journey ends here."}); break; }
+    currentRouter=nextRouter;
+  }
+  return steps;
+}
+// PURE-LOGIC-END
+
+// ---- UI ----
+const $=id=>document.getElementById(id);
+let state={subnets:[],selectedSubnet:null,steps:[],stepIndex:-1,autoTimer:null,lastDecision:null};
+function renderSubnets(){
+  const base=$("baseIp").value.trim(), bp=Number($("basePrefix").value), np=Number($("newPrefix").value);
+  $("subnetError").textContent="";
+  const baseInfo=subnetInfo(base,bp);
+  if(!baseInfo){ $("subnetError").textContent="Invalid base network or base prefix."; return; }
+  if(np<bp||np>32){ $("subnetError").textContent="New prefix must be between /"+bp+" and /32."; return; }
+  const subs=splitIntoSubnets(base,bp,np);
+  if(!subs){ $("subnetError").textContent="Could not compute subnets."; return; }
+  state.subnets=subs;
+  $("borrowedLabel").textContent=(np-bp)+" bit"+(np-bp===1?"":"s");
+  $("subnetCountLabel").textContent=subs.length+" subnet"+(subs.length===1?"":"s");
+  $("hostCountLabel").textContent=subs[0].usableCount+" hosts each";
+  $("sumNetwork").textContent=baseInfo.network+"/"+bp; $("sumBroadcast").textContent=baseInfo.broadcast;
+  $("sumUsable").textContent=baseInfo.usableCount; $("sumWildcard").textContent=baseInfo.wildcard;
+  const tbody=$("subnetTable").querySelector("tbody"); tbody.innerHTML="";
+  subs.forEach((s,i)=>{
+    const tr=document.createElement("tr"); tr.className="clickable"; tr.tabIndex=0; tr.dataset.index=i;
+    tr.innerHTML="<td>"+(i+1)+"</td><td>"+s.network+"/"+np+"</td><td>"+s.broadcast+"</td><td>"+s.firstUsable+"</td><td>"+s.lastUsable+"</td><td>"+s.usableCount+"</td><td>"+s.wildcard+"</td>";
+    const pick=()=>{ state.selectedSubnet=s; document.querySelectorAll("#subnetTable tr.clickable").forEach(r=>r.classList.remove("selected")); tr.classList.add("selected"); $("inspIp").value=s.network; $("inspPrefix").value=np; inspectSubnet(); const _insp=document.getElementById("inspect"); if(_insp.scrollIntoView) _insp.scrollIntoView({behavior:"smooth"}); };
+    tr.addEventListener("click",pick); tr.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();} });
+    tbody.appendChild(tr);
+  });
+}
+function renderRoutingTables(){
+  [["R1","r1Table"],["R2","r2Table"]].forEach(([key,id])=>{
+    const tbody=$(id).querySelector("tbody"); tbody.innerHTML="";
+    ROUTER_TABLES[key].forEach(r=>{
+      const tr=document.createElement("tr"); tr.className="clickable"; tr.tabIndex=0;
+      tr.innerHTML="<td>"+r.destination+"</td><td>"+r.nextHop+"</td><td>"+r.iface+"</td>";
+      const pick=()=>{ document.querySelectorAll("#r1Table tr,#r2Table tr").forEach(x=>x.classList.remove("selected")); tr.classList.add("selected");
+        const best=longestPrefixMatch(ROUTER_TABLES[key],$("destIp").value.trim());
+        $("decisionBox").innerHTML=best?("For <b class='mono'>"+$("destIp").value.trim()+"</b>, "+key+"’s longest-prefix match is <b class='mono'>"+best.destination+"</b> → next hop <b class='mono'>"+best.nextHop+"</b>. Any shorter match (e.g. 0.0.0.0/0) loses regardless of order."):"No route in "+key+" matches <b class='mono'>"+$("destIp").value.trim()+"</b> — the packet would be dropped."; };
+      tr.addEventListener("click",pick); tr.addEventListener("keydown",e=>{ if(e.key==="Enter"){pick();} });
+      tbody.appendChild(tr);
+    });
+  });
+}
+function setNodeActive(id,on){ const g=$(id); if(g) g.querySelector(".node").classList.toggle("active",!!on); }
+function movePacket(x,y){ const p=$("packet"); p.setAttribute("cx",x); p.setAttribute("cy",y); const l=$("packetLabel"); l.setAttribute("x",x); l.setAttribute("y",y+4); }
+function renderStep(){
+  const s=state.steps[state.stepIndex]; if(!s) return;
+  document.querySelectorAll(".node").forEach(n=>n.classList.remove("active"));
+  document.querySelectorAll(".link").forEach(n=>n.classList.remove("active"));
+  if(s.node) setNodeActive(s.node,true); if(s.x!==undefined) movePacket(s.x,s.y);
+  $("currentStepLabel").textContent="Step "+(state.stepIndex+1)+" of "+state.steps.length+" — "+s.label;
+  $("currentDetail").textContent="TTL: "+s.ttl+" · "+s.detail;
+  const log=$("hopLog"); const cls=s.type==="drop"?"bad":(s.type==="deliver"?"ok":"hop");
+  log.innerHTML+="\n<span class='"+cls+"'>["+(state.stepIndex+1)+"] "+s.label+"</span>\n   "+s.detail;
+  log.scrollTop=log.scrollHeight;
+  const banner=$("statusBanner");
+  if(s.type==="drop"){ banner.className="bad"; banner.textContent="✖ Packet dropped: "+s.label; }
+  else if(s.type==="deliver"){ banner.className="ok"; banner.textContent="✓ Delivered: "+s.label; }
+  else { banner.className=""; banner.textContent=""; }
+  if(s.route){ $("decisionBox").innerHTML="<b>"+(s.router||"Router")+" decision:</b> matched <span class='mono'>"+s.route.destination+"</span> → next hop <span class='mono'>"+s.route.nextHop+"</span> via <span class='mono'>"+s.route.iface+"</span>.<br><span class='muted'>Longest prefix wins: "+s.route.destination+" is more specific than any shorter match for the same destination.</span>"; }
+  $("stepBtn").disabled = state.stepIndex>=state.steps.length-1;
+}
+function startPacket(){
+  stopAuto();
+  const steps=routePacket($("srcHost").value,$("destIp").value.trim(),Number($("ttlInput").value)||1);
+  if(!steps){ $("currentStepLabel").textContent="Invalid destination IP or TTL."; $("hopLog").textContent="Check the destination IP (dotted decimal) and TTL (1–255)."; return; }
+  state.steps=steps; state.stepIndex=-1; $("hopLog").textContent=""; $("decisionBox").textContent="Step through — each router’s decision appears here.";
+  $("stepBtn").disabled=false; $("autoBtn").disabled=false;
+  $("currentStepLabel").textContent="Ready — press Step (or Auto) to send the packet.";
+  $("currentDetail").textContent="Source: "+HOSTS[$("srcHost").value].ip+" → Destination: "+$("destIp").value.trim()+" · Initial TTL: "+$("ttlInput").value;
+}
+function stopAuto(){ if(state.autoTimer){ clearInterval(state.autoTimer); state.autoTimer=null; } }
+function doStep(){ if(state.stepIndex<state.steps.length-1){ state.stepIndex++; renderStep(); } }
+function inspectSubnet(){
+  const info=subnetInfo($("inspIp").value.trim(),Number($("inspPrefix").value));
+  if(!info){ $("binaryView").textContent="Invalid network or prefix."; return; }
+  const b=binaryString(info.network,info.prefix);
+  let html="";
+  b.octets.forEach((oct,i)=>{
+    const start=i*8; const netPart=oct.slice(0,Math.max(0,info.prefix-start)); const hostPart=oct.slice(Math.max(0,info.prefix-start));
+    html+="<span class='net'>"+netPart+"</span><span class='host'>"+hostPart+"</span>"+(i<3?" . ":"");
+  });
+  $("binaryView").innerHTML=html+"<br><small>"+info.network+"/"+info.prefix+" — first "+info.prefix+" bits (blue) = network, last "+(32-info.prefix)+" bits (amber) = host. All host bits 0 → network address; all 1 → broadcast.</small>";
+  $("inspMask").textContent=info.mask; $("inspWildcard").textContent=info.wildcard; $("inspBroadcast").textContent=info.broadcast;
+  $("inspFirst").textContent=info.firstUsable; $("inspLast").textContent=info.lastUsable; $("inspCount").textContent=info.usableCount;
+  const v=validateHost($("inspTest").value.trim(),info.network,info.prefix);
+  const el=$("inspTestResult"); el.textContent=$("inspTest").value.trim()+": "+v.reason; el.style.color=v.valid?"var(--green)":"var(--red)";
+}
+function init(){
+  renderRoutingTables(); renderSubnets(); inspectSubnet();
+  $("buildSubnets").addEventListener("click",renderSubnets);
+  [["baseIp","basePrefix","newPrefix"]].forEach(()=>{});
+  $("baseIp").addEventListener("change",renderSubnets); $("basePrefix").addEventListener("change",renderSubnets); $("newPrefix").addEventListener("change",renderSubnets);
+  const preset=(ip,bp,np)=>()=>{ $("baseIp").value=ip; $("basePrefix").value=bp; $("newPrefix").value=np; renderSubnets(); };
+  $("presetA").addEventListener("click",preset("192.168.0.0",24,26));
+  $("presetB").addEventListener("click",preset("10.0.0.0",16,20));
+  $("presetC").addEventListener("click",preset("172.16.0.0",22,24));
+  $("validateBtn").addEventListener("click",()=>{
+    const v=validateHost($("checkIp").value.trim(),$("baseIp").value.trim(),Number($("checkPrefix").value));
+    const el=$("checkResult"); el.textContent=v.reason; el.style.color=v.valid?"var(--green)":"var(--red)";
+  });
+  $("startBtn").addEventListener("click",startPacket);
+  $("stepBtn").addEventListener("click",doStep);
+  $("autoBtn").addEventListener("click",()=>{ if(state.autoTimer){ stopAuto(); $("autoBtn").textContent="▶ Auto"; return; } $("autoBtn").textContent="⏸ Pause"; state.autoTimer=setInterval(()=>{ if(state.stepIndex>=state.steps.length-1){ stopAuto(); $("autoBtn").textContent="▶ Auto"; } else doStep(); },900); });
+  $("resetBtn").addEventListener("click",()=>{ stopAuto(); state.steps=[]; state.stepIndex=-1; $("hopLog").textContent="No packet yet."; $("statusBanner").className=""; $("stepBtn").disabled=true; $("autoBtn").disabled=true; $("currentStepLabel").textContent="Ready — pick a destination and press Start."; $("currentDetail").textContent="—"; document.querySelectorAll(".node").forEach(n=>n.classList.remove("active")); movePacket(120,70); });
+  $("inspectBtn").addEventListener("click",inspectSubnet);
+  $("inspIp").addEventListener("change",inspectSubnet); $("inspPrefix").addEventListener("change",inspectSubnet); $("inspTest").addEventListener("change",inspectSubnet);
+  $("quizForm").addEventListener("submit",e=>{ e.preventDefault();
+    const answers={q1:"b",q2:"b",q3:"b",q4:"b",q5:"b"}; let score=0,unanswered=0;
+    Object.keys(answers).forEach(q=>{ const sel=document.querySelector('input[name="'+q+'"]:checked'); if(!sel) unanswered++; else if(sel.value===answers[q]) score++; });
+    $("quizResult").textContent=unanswered?("You left "+unanswered+" unanswered. Score so far: "+score+"/5."):(score===5?"🎉 5/5 — you’ve got subnets and routing.":"Score: "+score+"/5. Re-run the packet for the destinations you missed and re-check.");
+  });
+  $("quizReset").addEventListener("click",()=>{ $("quizForm").reset(); $("quizResult").textContent=""; });
+}
+document.addEventListener("DOMContentLoaded",init);
+</script>
+</body>
+</html>

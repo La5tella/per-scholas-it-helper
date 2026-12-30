@@ -21,7 +21,8 @@ cd per-scholas-it-helper
 ```
 Interactive Modules/
 └── Networking/
-    └── ethernet-packets.html   # Ethernet Packet Lab
+    ├── ethernet-packets.html   # Ethernet Packet Lab
+    └── subnet-routing.html     # Subnet Routing Lab 2.0
 ```
 
 ### Ethernet Packet Lab — `Interactive Modules/Networking/ethernet-packets.html`
@@ -41,6 +42,26 @@ Build an Ethernet packet from scratch, then send it across the internet:
    backbone → destination router → server (TTL decrements, MACs are
    rewritten, IPs stay the same).
 6. **Quiz** — four questions with explanations.
+
+### Subnet Routing Lab 2.0 — `Interactive Modules/Networking/subnet-routing.html`
+
+1. **Bit Borrower** — slide the prefix and watch bits move from host to
+   network/borrowed in a 32-bit strip; subnet cards (network, broadcast,
+   usable range, wildcard) update live, plus a host-address validator.
+   Presets: /24→/26, /16→/20, /22→/24, /24→/30.
+2. **Routing Console** — editable tables for R1 and R2: change next hops,
+   delete routes, or add new ones. R2 starts with no default route.
+3. **Packet Theatre** — step or auto-play a packet from Host A, B, or C
+   along the actual SVG links, with a live header card and a per-hop
+   explainer listing every matching route (longest prefix wins). Covers
+   same-subnet delivery, gateway use, TTL decrement, and drops on
+   missing routes or TTL expiry.
+4. **Inspect a subnet** — click a subnet card for the binary split,
+   mask/wildcard, broadcast, usable range, and a live address test.
+5. **Quiz** — six questions with instant feedback and explanations.
+
+Four missions: deliver A→C, deliver C→A, reach the Internet by adding
+R2's default route, and prove TTL 2 drops while TTL 3 delivers.
 
 ## Rules for adding a module
 
