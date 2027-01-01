@@ -22,6 +22,7 @@ cd per-scholas-it-helper
 Interactive Modules/
 └── Networking/
     ├── ethernet-packets.html   # Ethernet Packet Lab
+    ├── network-subnet-lab.html # Network & Subnet Lab
     └── subnet-routing.html     # Subnet Routing Lab 2.0
 ```
 
@@ -42,6 +43,29 @@ Build an Ethernet packet from scratch, then send it across the internet:
    backbone → destination router → server (TTL decrements, MACs are
    rewritten, IPs stay the same).
 6. **Quiz** — four questions with explanations.
+
+### Network & Subnet Lab — `Interactive Modules/Networking/network-subnet-lab.html`
+
+Build your own network from scratch, then prove every computer can reach
+every other:
+
+1. **Plan the subnet** — pick a base network and host count; the
+   calculator computes network, broadcast, mask, wildcard, usable hosts,
+   first/last usable, and prefix (including `/31` and `/32`), plus a
+   4-subnet split. Apply it to rebuild the lab topology.
+2. **Build the network** — router, switch, DHCP+DNS server, and 3 PCs
+   on an animated topology. Plug/unplug cables, set static IPs or DHCP,
+   configure the router's LAN/WAN and default route, and set the DHCP
+   scope, gateway/DNS options, and lease time.
+3. **Watch the protocols work** — animated DHCP DORA, ARP, ICMP ping,
+   DNS lookup, TCP three-way handshake, and traceroute, with a live log.
+4. **Ping** — single pings plus Ping All: 3 sources × 7 destinations
+   (21 pings) that must all pass for the lab to complete.
+5. **Fix it** — inject 9 common faults (DHCP disabled, scope outside
+   the subnet, wrong gateway, duplicate IP, unplugged cable, wrong DNS,
+   router IP in the wrong subnet, host outside the subnet, missing
+   default route), diagnose the symptoms, and fix the config.
+6. **Quiz** — six questions with instant feedback.
 
 ### Subnet Routing Lab 2.0 — `Interactive Modules/Networking/subnet-routing.html`
 
